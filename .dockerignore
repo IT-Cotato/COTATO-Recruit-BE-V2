@@ -1,0 +1,22 @@
+# 비밀 정보는 이미지에 들어가면 안 된다.
+.env
+.env.*
+!.env.example
+
+# 빌드 산출물과 캐시
+build/
+.gradle/
+out/
+
+# 개발 도구와 로컬 전용 파일
+.git/
+.idea/
+.vscode/
+.claude/
+CLAUDE.md
+HELP.md
+
+# 이미지 빌드에 필요 없는 실행 설정
+docker-compose*.yml
+Dockerfile
+.dockerignore
