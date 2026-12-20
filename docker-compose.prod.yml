@@ -1,4 +1,4 @@
-# 운영용: 앱을 띄운다. 로컬 개발용 DB 는 docker-compose.yml 을 쓴다.
+# 운영용: 앱을 띄운다. 로컬 개발 DB 는 이 파일이 아니라 각자 설치한 MySQL 을 쓴다.
 #
 # 1. 운영 서버 (DB 는 Cloud SQL 처럼 밖에 있는 DB)
 #    .env 에 PROD_DB_URL, PROD_DB_USERNAME, PROD_DB_PASSWORD 를 넣고 실행한다.
@@ -14,13 +14,13 @@ services:
     restart: unless-stopped
     # --profile db 로 DB 컨테이너를 같이 띄울 때만 DB 가 준비된 뒤 앱을 시작한다.
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
         required: false
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      # PROD_DB_* 가 있으면 그 DB(Cloud SQL)에 접속하고, 없으면 같은 compose 의 postgres 컨테이너에 접속한다.
-      PROD_DB_URL: ${PROD_DB_URL:-jdbc:postgresql://postgres:5432/${DB_NAME:-recruit}}
+      # PROD_DB_* 가 있으면 그 DB(Cloud SQL)에 접속하고, 없으면 같은 compose 의 mysql 컨테이너에 접속한다.
+      PROD_DB_URL: ${PROD_DB_URL:-jdbc:mysql://mysql:3306/${DB_NAME:-recruit}?characterEncoding=UTF-8}
       PROD_DB_USERNAME: ${PROD_DB_USERNAME:-${DB_USERNAME:-recruit}}
       PROD_DB_PASSWORD: ${PROD_DB_PASSWORD:-${DB_PASSWORD:-}}
     # 앞단 프록시(HTTPS)가 같은 서버에서 접속한다. 밖에서 8080 으로 바로 접속하지 못하게 막는다.
@@ -34,24 +34,26 @@ services:
       start_period: 30s
 
   # 시험 서버용 DB. --profile db 를 붙였을 때만 뜬다. 운영 서버는 Cloud SQL 을 쓰므로 띄우지 않는다.
-  postgres:
+  mysql:
     profiles: ["db"]
-    image: postgres:17
-    container_name: recruit-postgres-prod
+    image: mysql:8.4
+    container_name: recruit-mysql-prod
     restart: unless-stopped
+    command: --character-set-server=utf8mb4
     environment:
-      POSTGRES_DB: ${DB_NAME:-recruit}
-      POSTGRES_USER: ${DB_USERNAME:-recruit}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME:-recruit}
+      MYSQL_USER: ${DB_USERNAME:-recruit}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
       TZ: Asia/Seoul
     # DB 포트는 밖으로 열지 않는다. 같은 compose 네트워크의 앱만 접속한다.
     volumes:
-      - recruit-postgres-prod-data:/var/lib/postgresql/data
+      - recruit-mysql-prod-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$${MYSQL_USER} -p$${MYSQL_PASSWORD}"]
       interval: 5s
       timeout: 5s
       retries: 20
 
 volumes:
-  recruit-postgres-prod-data:
+  recruit-mysql-prod-data:
