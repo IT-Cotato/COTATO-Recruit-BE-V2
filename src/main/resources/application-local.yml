@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:${DB_PORT}/${DB_NAME}
+    url: jdbc:mysql://localhost:${DB_PORT}/${DB_NAME}?characterEncoding=UTF-8
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 
