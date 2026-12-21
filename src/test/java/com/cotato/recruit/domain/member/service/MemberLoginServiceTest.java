@@ -90,6 +90,8 @@ class MemberLoginServiceTest {
             for (var future : futures) ids.add(future.get(30, TimeUnit.SECONDS));
             assertThat(ids).containsOnly(ids.get(0));
             assertThat(repository.count()).isEqualTo(1);
+            assertThat(repository.findByGoogleSub("concurrent-subject").orElseThrow().getVersion())
+                    .isEqualTo((long) workers - 1);
         } finally {
             executor.shutdownNow();
         }
