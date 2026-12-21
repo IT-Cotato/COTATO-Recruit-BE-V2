@@ -14,8 +14,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration
 public class CorsConfig {
 
-    // 로컬 프론트엔드 주소만 허용한다. 배포 도메인이 정해지면 여기에 추가한다.
-    private static final List<String> ALLOWED_ORIGINS = List.of("http://localhost:3000");
+    // 브라우저가 접근하는 운영 프론트와 로컬 개발 출처를 정확히 허용한다.
+    private static final List<String> ALLOWED_ORIGINS = List.of(
+            "https://recruit.cotato.kr",
+            "http://localhost:3000");
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
