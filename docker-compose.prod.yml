@@ -1,8 +1,9 @@
 # 운영용: 앱을 띄운다. 로컬 개발 DB 는 이 파일이 아니라 각자 설치한 MySQL 을 쓴다.
 #
 # 1. 운영 서버 (DB 는 Cloud SQL 처럼 밖에 있는 DB)
-#    .env 에 PROD_DB_URL, PROD_DB_USERNAME, PROD_DB_PASSWORD 를 넣고 실행한다.
-#    docker compose -f docker-compose.prod.yml up -d --build
+#    .env 에 PROD_DB_URL, PROD_DB_USERNAME, PROD_DB_PASSWORD 를 넣는다.
+#    자동 배포(deploy/deploy.sh)가 APP_IMAGE 로 저장소 이미지를 지정해 빌드 없이 띄운다.
+#    직접 빌드해서 띄울 때: docker compose -f docker-compose.prod.yml up -d --build
 #
 # 2. 시험 서버 (DB 컨테이너까지 같이 띄운다)
 #    .env 에 DB_NAME, DB_USERNAME, DB_PASSWORD 를 넣고 --profile db 를 붙여 실행한다.
@@ -10,6 +11,7 @@
 services:
   app:
     build: .
+    image: ${APP_IMAGE:-recruit-app:local}
     container_name: recruit-app
     restart: unless-stopped
     # --profile db 로 DB 컨테이너를 같이 띄울 때만 DB 가 준비된 뒤 앱을 시작한다.
