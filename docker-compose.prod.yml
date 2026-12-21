@@ -25,7 +25,7 @@ services:
       PROD_DB_URL: ${PROD_DB_URL:-jdbc:mysql://mysql:3306/${DB_NAME:-recruit}?characterEncoding=UTF-8}
       PROD_DB_USERNAME: ${PROD_DB_USERNAME:-${DB_USERNAME:-recruit}}
       PROD_DB_PASSWORD: ${PROD_DB_PASSWORD:-${DB_PASSWORD:-}}
-    # 앞단 프록시(HTTPS)가 같은 서버에서 접속한다. 밖에서 8080 으로 바로 접속하지 못하게 막는다.
+    # 밖의 요청은 nginx 가 받는다. 밖에서 8080 으로 바로 접속하지 못하게 막는다.
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -34,6 +34,24 @@ services:
       timeout: 5s
       retries: 12
       start_period: 30s
+
+  # 80 포트의 요청을 app 에 넘긴다. 자동 배포는 app 만 교체하므로, 설정을 바꿨을 때만 다시 띄운다.
+  #    docker compose -f docker-compose.prod.yml up -d --no-build --force-recreate nginx
+  # app 에 depends_on 을 걸지 않는다. 걸면 위 명령이 app 까지 다시 만든다.
+  nginx:
+    image: nginx:1.30-alpine
+    container_name: recruit-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    # 밖에 열린 포트라 접속 기록이 계속 쌓인다. 디스크가 차지 않게 크기를 제한한다.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # 시험 서버용 DB. --profile db 를 붙였을 때만 뜬다. 운영 서버는 Cloud SQL 을 쓰므로 띄우지 않는다.
   mysql:
