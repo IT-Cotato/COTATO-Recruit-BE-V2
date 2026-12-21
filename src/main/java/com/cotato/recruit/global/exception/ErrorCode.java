@@ -17,7 +17,13 @@ public enum ErrorCode {
     COMMON_BAD_REQUEST(HttpStatus.BAD_REQUEST, "COMMON-001", "잘못된 요청입니다."),
     COMMON_INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON-002", "서버 내부 오류가 발생했습니다."),
     COMMON_NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON-003", "리소스를 찾을 수 없습니다."),
-    COMMON_METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "COMMON-004", "지원하지 않는 HTTP 메서드입니다.");
+    COMMON_METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "COMMON-004", "지원하지 않는 HTTP 메서드입니다."),
+
+    // AUTH
+    AUTH_LOGIN_REQUIRED(HttpStatus.UNAUTHORIZED, "AUTH-001", "로그인이 필요합니다."),
+    AUTH_ACCESS_DENIED(HttpStatus.FORBIDDEN, "AUTH-002", "접근 권한이 없습니다."),
+    AUTH_ACCOUNT_BLOCKED(HttpStatus.FORBIDDEN, "AUTH-004", "이용이 제한된 계정입니다."),
+    AUTH_CSRF_INVALID(HttpStatus.FORBIDDEN, "AUTH-005", "유효한 CSRF 토큰이 필요합니다.");
 
     private final HttpStatus httpStatus;
     private final String code;

@@ -1,0 +1,14 @@
+spring:
+  config:
+    import: ""
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+logging:
+  level:
+    root: WARN
+    org.testcontainers: WARN
+    com.github.dockerjava: ERROR
