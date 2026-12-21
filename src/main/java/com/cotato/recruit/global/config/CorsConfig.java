@@ -1,5 +1,6 @@
 package com.cotato.recruit.global.config;
 
+import com.cotato.recruit.domain.auth.AuthProperties;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,13 +15,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration
 public class CorsConfig {
 
-    // 로컬 프론트엔드 주소만 허용한다. 배포 도메인이 정해지면 여기에 추가한다.
-    private static final List<String> ALLOWED_ORIGINS = List.of("http://localhost:3000");
-
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(AuthProperties properties) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(ALLOWED_ORIGINS);
+        config.setAllowedOrigins(List.of(properties.frontendBaseUrl().toString().replaceFirst("/$", "")));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

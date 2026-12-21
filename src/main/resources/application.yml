@@ -5,3 +5,36 @@ spring:
     name: recruit
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
+  datasource:
+    hikari:
+      connection-init-sql: "SET time_zone = '+00:00'"
+  jpa:
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8080/login/oauth2/code/google}
+            scope: openid,email,profile
+  session:
+    jdbc:
+      initialize-schema: never
+
+server:
+  servlet:
+    session:
+      timeout: 60m
+      cookie:
+        name: RECRUIT_SESSION
+        path: /
+        http-only: true
+        same-site: lax
+
+app:
+  auth:
+    frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:3000}
+    authorization-request-timeout: 5m
