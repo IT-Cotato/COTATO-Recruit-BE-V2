@@ -1,0 +1,22 @@
+# 운영 서버의 기본 compose와 함께 불러 HTTPS 프록시를 띄운다.
+# docker compose -f docker-compose.prod.yml -f deploy/compose.https.yml up -d --no-deps https
+services:
+  https:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "443:443"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # 발급한 인증서와 ACME 계정 정보를 컨테이너 교체 후에도 유지한다.
+      - recruit-https-data:/data
+      - recruit-https-config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  recruit-https-data:
+  recruit-https-config:
