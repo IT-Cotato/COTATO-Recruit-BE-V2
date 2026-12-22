@@ -4,13 +4,20 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
+import org.springframework.security.oauth2.jwt.MappedJwtClaimSetConverter;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.util.Assert;
 
@@ -21,6 +28,8 @@ public final class JwtTokenProvider {
     private final Clock clock;
     private final JwtEncoder accessEncoder;
     private final JwtEncoder refreshEncoder;
+    private final JwtDecoder accessDecoder;
+    private final JwtDecoder refreshDecoder;
 
     JwtTokenProvider(JwtProperties properties, Clock clock, JwtKeyPair accessKey, JwtKeyPair refreshKey) {
         Assert.isTrue(!accessKey.publicKey().getModulus().equals(refreshKey.publicKey().getModulus()),
@@ -29,6 +38,8 @@ public final class JwtTokenProvider {
         this.clock = clock;
         this.accessEncoder = encoder(accessKey);
         this.refreshEncoder = encoder(refreshKey);
+        this.accessDecoder = decoder(accessKey, JwtTokenType.ACCESS, properties.access());
+        this.refreshDecoder = decoder(refreshKey, JwtTokenType.REFRESH, properties.refresh());
     }
 
     public Jwt issueAccessToken(long memberId, UUID sid) {
@@ -43,15 +54,55 @@ public final class JwtTokenProvider {
         return refreshToken(memberId, sid, 1, now, now.plus(properties.refresh().ttl()));
     }
 
-    /** 재발급 시 최초 로그인에서 정한 만료 시각을 그대로 사용한다. 세대 교체는 저장소의 책임이다. */
-    public Jwt issueRefreshToken(long memberId, UUID sid, long generation, Instant absoluteExpiresAt) {
-        Assert.isTrue(generation > 1, "A renewed Refresh Token requires generation > 1");
-        Assert.notNull(absoluteExpiresAt, "Refresh Token expiry is required");
+    /** 검증한 원본에서 다음 세대의 후보를 만든다. 실제 교체와 재사용 판정은 저장소의 책임이다. */
+    public Jwt issueNextRefreshToken(String currentToken) {
+        Jwt current = verifyRefreshToken(currentToken);
+        Number generation = current.getClaim("generation");
+        if (generation.longValue() == Long.MAX_VALUE) {
+            throw new JwtVerificationException(JwtVerificationException.Reason.INVALID);
+        }
         Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
-        Instant expiry = absoluteExpiresAt.truncatedTo(ChronoUnit.SECONDS);
-        Assert.isTrue(expiry.isAfter(now) && !expiry.isAfter(now.plus(properties.refresh().ttl())),
-                "Refresh Token expiry outside the allowed lifetime");
-        return refreshToken(memberId, sid, generation, now, expiry);
+        if (!now.isBefore(current.getExpiresAt())) {
+            throw new JwtVerificationException(JwtVerificationException.Reason.EXPIRED);
+        }
+        return refreshToken(Long.parseLong(current.getSubject()), UUID.fromString(current.getClaimAsString("sid")),
+                generation.longValue() + 1, now, current.getExpiresAt());
+    }
+
+    public Jwt verifyAccessToken(String token) {
+        return verify(accessDecoder, token);
+    }
+
+    public Jwt verifyRefreshToken(String token) {
+        return verify(refreshDecoder, token);
+    }
+
+    private JwtDecoder decoder(JwtKeyPair key, JwtTokenType type, JwtProperties.Token settings) {
+        // 기본 JWT 타입 검사 대신 서비스 전용 typ을 JwtClaimsValidator에서 필수 검사한다.
+        var decoder = NimbusJwtDecoder.withPublicKey(key.publicKey())
+                .signatureAlgorithm(SignatureAlgorithm.RS256).validateType(false).build();
+        var converter = MappedJwtClaimSetConverter.withDefaults(Map.of());
+        decoder.setClaimSetConverter(claims -> {
+            // Spring의 기본 변환기는 iat 누락 시 exp - 1초를 채우므로 변환 전에 확인한다.
+            if (claims.get("iat") == null) throw new BadJwtException("Missing iat");
+            return converter.convert(claims);
+        });
+        decoder.setJwtValidator(new JwtClaimsValidator(properties.issuer(), settings, type, clock));
+        return decoder;
+    }
+
+    private static Jwt verify(JwtDecoder decoder, String token) {
+        if (token == null || token.isBlank()) {
+            throw new JwtVerificationException(JwtVerificationException.Reason.INVALID);
+        }
+        try {
+            return decoder.decode(token);
+        } catch (JwtValidationException ex) {
+            throw new JwtVerificationException(ex.getErrors().contains(JwtClaimsValidator.EXPIRED)
+                    ? JwtVerificationException.Reason.EXPIRED : JwtVerificationException.Reason.INVALID);
+        } catch (JwtException | IllegalArgumentException ex) {
+            throw new JwtVerificationException(JwtVerificationException.Reason.INVALID);
+        }
     }
 
     private Jwt refreshToken(long memberId, UUID sid, long generation, Instant now, Instant expiry) {
