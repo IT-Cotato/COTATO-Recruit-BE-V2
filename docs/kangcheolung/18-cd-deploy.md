@@ -51,7 +51,9 @@ latest 받기 (VM 서비스 계정의 임시 토큰)
 
 - **실패한 이미지는 다시 시도하지 않는다.** 기록이 없으면 1분마다 교체와 복귀를 반복하며 접속이 끊긴다.
 - **`.env` 를 고치면 다시 시도한다.** 비밀번호 오타처럼 원인이 설정일 때를 위한 것이다.
-- 바로 다시 하려면 `/opt/recruit/failed-image` 를 지운다.
+- 바로 다시 하려면 `/opt/recruit/failed-image` 를 지운다. 정상 이미지(`good`)로 복귀해 있을 때만 통한다.
+- **첫 배포가 실패한 경우에는 기록을 지워도 다시 시도하지 않는다.** 멈춘 컨테이너가 남아 있어 "지금 실행 중인 이미지"로 판단하고 끝낸다.
+  이때는 기록을 두고 `.env` 를 고친다. 고칠 것이 없으면 `sudo touch /opt/recruit/.env` 로 수정 시각만 바꾼다. (코드를 읽고 정리한 것이며 서버에서 해 보지는 않았다)
 - 토큰은 임시 폴더에만 두고 끝나면 지운다. 서버에 키 파일이 없다.
 - 타이머는 앞 실행이 끝난 뒤 1분을 센다(`OnUnitInactiveSec`). 실행이 겹치지 않는다.
 - 손으로 돌릴 때는 `sudo systemctl start recruit-deploy`.
@@ -75,6 +77,9 @@ systemctl list-timers recruit-deploy.timer
 | 환경 파일 | `/opt/recruit/.env`, 권한 600(root), 비밀번호는 직접 입력 |
 
 환경 파일은 비밀번호가 화면과 명령 기록에 남지 않게 아래 방식으로 만들었다.
+
+> **주의:** 이 명령은 비밀번호를 작은따옴표로 감싸 그대로 적는다. 비밀번호에 작은따옴표(`'`)나 백슬래시(`\`)가 있으면
+> 값이 잘리거나 달라질 수 있다. 그런 문자가 없는 비밀번호를 쓰거나, 파일을 직접 편집해 Compose 의 `.env` 인용 규칙을 따른다.
 
 ```bash
 gcloud compute ssh recruit-vm-01 --project cotato-recruit-v2-261129-4477 --zone us-west1-b \
@@ -134,6 +139,7 @@ sudo APP_IMAGE=recruit-app:good docker compose --env-file .env -f docker-compose
 - **앱을 되돌려도 DB 마이그레이션은 되돌아가지 않는다.** 스키마 변경은 이전 버전과도 동작하게 만들어야 한다.
 - **compose, Nginx 설정, 스크립트는 자동 반영되지 않는다.** 바뀌면 서버에 직접 복사해야 한다. 자동 배포는 `app` 이미지만 바꾼다.
 - 배포 실패를 알려 주는 알림이 없다 (3단계).
+- `deploy.sh` 의 마지막 안내 메시지는 "실패 기록 삭제"로 바로 재시도하라고 하는데, 첫 배포가 실패한 경우에는 맞지 않는다. 코드 수정이 필요하다.
 - compose 가 `DB_PASSWORD` 변수가 없다는 경고를 낸다. 운영은 `PROD_DB_PASSWORD` 를 써서 영향이 없다.
 
 closes #18

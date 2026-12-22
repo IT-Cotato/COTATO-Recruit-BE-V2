@@ -90,6 +90,16 @@ compose exec -T nginx nginx -s reload
 
 ## 새 서버에서 인증서 발급하는 순서
 
+먼저 `docker-compose.prod.yml`, `deploy/nginx/` 의 두 설정, `.env` 가 서버의 `/opt/recruit` 에 있어야 한다.
+갱신에 쓰는 파일 세 개는 내 컴퓨터(레포 루트)에서 서버의 홈 폴더로 복사해 둔다.
+
+```bash
+gcloud compute scp deploy/certbot-renew.sh deploy/recruit-certbot.service deploy/recruit-certbot.timer recruit-vm-01: \
+  --project cotato-recruit-v2-261129-4477 --zone us-west1-b --tunnel-through-iap
+```
+
+아래부터는 서버에서 실행한다.
+
 ```bash
 cd /opt/recruit
 # 1. 발급용 설정으로 Nginx 띄우기 (443 을 다른 곳이 쓰면 HTTPS_PORT 도)
@@ -100,9 +110,15 @@ sudo docker compose -f docker-compose.prod.yml run --rm --no-deps certbot certon
   --webroot -w /var/www/certbot -d recruit-api.cotato.kr \
   --agree-tos --register-unsafely-without-email --non-interactive --dry-run
 # 3. 같은 명령에서 --dry-run 만 빼고 실제 발급
-# 4. 변수 없이 다시 띄우기
+# 4. 다른 프록시가 443 을 쓰고 있으면 먼저 멈춘다. 안 멈추면 5번이 실패한다. (여기서부터 https 가 잠깐 끊긴다)
+sudo docker stop <프록시 컨테이너 이름>
+# 5. 변수 없이 다시 띄우기
 sudo docker compose -f docker-compose.prod.yml up -d --no-build --no-deps --force-recreate nginx
-# 5. 갱신 타이머 켜기
+# 6. 갱신 파일 설치
+sudo install -m 755 ~/certbot-renew.sh /opt/recruit/certbot-renew.sh
+sudo install -m 644 ~/recruit-certbot.service ~/recruit-certbot.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+# 7. 갱신 타이머 켜기
 sudo systemctl enable --now recruit-certbot.timer
 ```
 

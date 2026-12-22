@@ -49,7 +49,8 @@ com.cotato.recruit.global
 ```
 
 - `data` 가 `null` 이면 필드 자체를 뺀다 (`@JsonInclude(NON_NULL)`).
-- `timestamp` 는 `Asia/Seoul` 기준 `yyyy-MM-dd HH:mm:ss`.
+- `timestamp` 의 형식은 `yyyy-MM-dd HH:mm:ss`. 값은 `LocalDateTime.now()` 라서 **JVM 의 기본 시간대**를 따른다.
+  운영 이미지는 `TZ=Asia/Seoul` 이라 한국 시간이고, 로컬에서는 그 컴퓨터의 시간대다. 시간대 정보가 없는 `LocalDateTime` 은 `@JsonFormat(timezone = "Asia/Seoul")` 로 변환되지 않는다.
 - 컨트롤러에서는 `ResponseUtils.ok(data)`(200), `ResponseUtils.created(data)`(201) 를 쓴다.
 
 ### 실패 응답 `ErrorResponse`

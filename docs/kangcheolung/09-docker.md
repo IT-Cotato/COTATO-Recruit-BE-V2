@@ -52,6 +52,9 @@
 docker compose -f docker-compose.prod.yml --profile db up -d --build
 ```
 
+> **지금의 compose 에서는** 이 명령이 `nginx` 도 함께 띄운다(#21, #24). 인증서가 없는 서버에서는 Nginx 가 뜨지 않는다.
+> 앱과 DB 만 시험하려면 명령 끝에 `app mysql` 을 붙인다. 앱에는 Google 로그인 변수도 필요하다(#25).
+
 ## API 변경
 
 없음.
