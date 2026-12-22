@@ -35,3 +35,5 @@ server:
 app:
   auth:
     frontend-base-url: ${FRONTEND_BASE_URL}
+    grants:
+      namespace: ${AUTH_REDIS_NAMESPACE:prod}

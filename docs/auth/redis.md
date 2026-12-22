@@ -1,7 +1,7 @@
 # 인증용 Redis 실행 가이드
 
 현재 [Google 로그인](google-login.md)과 로그아웃은 MySQL의 Spring Session JDBC를 사용한다.
-Redis는 앞으로 토큰을 관리하기 위한 준비 단계이다. 기존 회원·세션 테이블이나 API 계약은 바뀌지 않는다.
+`redis`와 `jwt` 프로필을 함께 켜면 [토큰 관리 서비스](token-rotation.md)가 Redis에 로그인 상태를 저장한다. 기존 회원·세션 테이블이나 API 계약은 바뀌지 않는다.
 
 ## 활성화 방식
 
@@ -62,7 +62,7 @@ docker compose -f docker-compose.prod.yml --profile redis ps redis
 
 - 컨테이너 메모리 한도는 128 MiB, Redis의 `maxmemory`는 64 MiB이다. 초기값이므로 운영 VM의 가용 메모리를 확인한다.
   `noeviction`은 메모리가 부족할 때 기존 키를 임의로 지우지 않으며 메모리를 늘리는 쓰기가 실패할 수 있다.
-- 자동 RDB 저장과 AOF를 끈다. 재시작하면 임시 키가 사라진다. 향후 Redis에 토큰을 저장하면 재로그인이 필요할 수 있다.
+- 자동 RDB 저장과 AOF를 끈다. 재시작으로 로그인 키가 사라지면 해당 JWT로 인증·재발급할 수 없어 다시 로그인해야 한다. 기존 JDBC 세션은 이 저장소를 사용하지 않는다.
 - 연결 장애 시 컨테이너 상태, 앱과 Redis가 사용하는 비밀번호, Compose 네트워크, 메모리 사용량을 확인한다.
   Redis가 활성화된 상태에서 연결이 끊기면 `/actuator/health`는 HTTP 503과 `DOWN`을 반환한다.
   연결 복구 후 앱 재시작 없이 HTTP 200과 `UP`으로 돌아오는지 확인한다.

@@ -4,11 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
@@ -76,16 +74,9 @@ class JwtConfigurationTest {
     }
 
     private ApplicationContextRunner configured(JwtKeyPair access, JwtKeyPair refresh) throws IOException {
-        return context.withPropertyValues("spring.profiles.active=test,jwt",
-                "JWT_ACCESS_PRIVATE_KEY_PATH=" + pem("access-private", "PRIVATE", access.privateKey().getEncoded()),
-                "JWT_ACCESS_PUBLIC_KEY_PATH=" + pem("access-public", "PUBLIC", access.publicKey().getEncoded()),
-                "JWT_REFRESH_PRIVATE_KEY_PATH=" + pem("refresh-private", "PRIVATE", refresh.privateKey().getEncoded()),
-                "JWT_REFRESH_PUBLIC_KEY_PATH=" + pem("refresh-public", "PUBLIC", refresh.publicKey().getEncoded()));
-    }
-
-    private Path pem(String name, String type, byte[] bytes) throws IOException {
-        String data = Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(bytes);
-        return Files.writeString(directory.resolve(name + ".pem"),
-                "-----BEGIN " + type + " KEY-----\n" + data + "\n-----END " + type + " KEY-----\n");
+        var paths = JwtTestKeys.writeKeys(directory, access, refresh);
+        return context.withPropertyValues("spring.profiles.active=test,jwt")
+                .withPropertyValues(paths.entrySet().stream()
+                        .map(entry -> entry.getKey() + "=" + entry.getValue()).toArray(String[]::new));
     }
 }
