@@ -1,6 +1,6 @@
 # 서비스 JWT 발급과 검증
 
-`jwt` 프로필에서 `JwtTokenProvider`가 생성된다. `redis`도 함께 켜면 [로그인 상태와 토큰 교체](token-rotation.md)를 담당하는 `TokenService`가 추가된다. [Google 로그인](google-login.md), `/api/auth/me`와 로그아웃은 기존 JDBC 세션을 사용한다.
+`jwt` 프로필에서 `JwtTokenProvider`가 생성된다. `redis`도 함께 켜면 [로그인 상태와 토큰 교체](token-rotation.md)를 담당하는 `TokenService`가 등록되며 [Google 로그인과 HTTP API](google-login.md#jwt-인증-연동)가 JWT 방식으로 전환된다. 두 프로필을 함께 사용하지 않는 환경에서는 기존 JDBC 세션 인증을 유지한다.
 
 ## 키 준비와 실행
 
@@ -20,7 +20,8 @@ export JWT_ACCESS_PRIVATE_KEY_PATH="$key_dir/access.pem"
 export JWT_ACCESS_PUBLIC_KEY_PATH="$key_dir/access-public.pem"
 export JWT_REFRESH_PRIVATE_KEY_PATH="$key_dir/refresh.pem"
 export JWT_REFRESH_PUBLIC_KEY_PATH="$key_dir/refresh-public.pem"
-SPRING_PROFILES_ACTIVE=local,jwt ./gradlew bootRun
+# Redis를 먼저 시작하고 두 프로필을 함께 활성화한다.
+SPRING_PROFILES_ACTIVE=local,jwt,redis ./gradlew bootRun
 ```
 
 다음 실행에 같은 키가 필요하면 보호된 디렉터리에 보관하고 `.env`에는 경로만 기록한다. 임시 키는 검증이 끝나면 폐기한다. 모든 인스턴스가 같은 용도의 키를 공유해야 한다. 현재는 용도별로 키 한 쌍만 읽으므로 키를 교체하고 앱을 다시 시작하면 이전 서명의 토큰은 검증되지 않는다.

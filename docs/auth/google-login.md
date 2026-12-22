@@ -1,6 +1,6 @@
 # Google 단일 로그인
 
-Google OIDC 인증 후 내부 회원을 생성·조회하고, MySQL Spring Session JDBC로 로그인 상태를 유지한다.
+Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `jwt`와 `redis`를 함께 활성화하면 [JWT 인증 연동](#jwt-인증-연동)을 사용한다. 기본 환경은 기존 Spring Session JDBC 인증을 유지한다.
 회원 목록·권한 변경·변경 이력·마스터 초기 설정은 이 변경에 포함하지 않는다.
 
 ## 실행 준비
@@ -21,7 +21,61 @@ Google OIDC 인증 후 내부 회원을 생성·조회하고, MySQL Spring Sessi
 운영 compose도 위 변수를 앱 컨테이너에 전달한다. MySQL만 실행하는 경우에는 OAuth 값이 필요하지 않다.
 현재 쿠키 정책은 같은 사이트의 프론트엔드와 API 배포를 전제로 한다.
 
-## 처리 경로
+## JWT 인증 연동
+
+[Redis](redis.md)와 [서명 키 두 쌍](jwt.md)을 준비하고 `SPRING_PROFILES_ACTIVE=local,jwt,redis ./gradlew bootRun`으로 실행한다.
+운영 전환에는 Redis와 애플리케이션 컨테이너에서 읽을 수 있는 PEM 경로가 필요하다. 호스트 파일의 경로만 환경변수로 넣으면 컨테이너에 파일이 마운트되지 않는다.
+기존 세션 쿠키는 JWT 모드에서 인증 수단으로 인정하지 않는다. 전환 시 다시 로그인한다.
+
+```text
+브라우저                    API                         저장소
+   │ ① Google 로그인 시작    │                             │
+   ├───────────────────────▶│ state·nonce·PKCE 저장 ────▶ JDBC 임시 세션
+   │◀── Google로 302 ───────┤                             │
+   │ ② Google 콜백          │                             │
+   ├───────────────────────▶│ OIDC 검증·회원 갱신 ──────▶ MySQL
+   │                        │ 원래 ID로 임시 세션 폐기 ──▶ JDBC
+   │                        │ startLogin(memberId) ─────▶ Redis 세대 1
+   │◀── Refresh 쿠키 + 302 ─┤                             │
+   │ ③ GET /api/auth/csrf   │                             │
+   │◀── CSRF 쿠키·헤더 값 ──┤                             │
+   │ ④ POST /api/auth/refresh + CSRF 헤더                 │
+   ├───────────────────────▶│ refresh(raw) ─────────────▶ 세대 1 → 2
+   │◀── Access + 새 쿠키 ───┤                             │
+   │ ⑤ GET /api/auth/me + Bearer                          │
+   ├───────────────────────▶│ authenticate(raw) ────────▶ 회원 + 로그인 확인
+   │◀── 회원 정보 ──────────┤                             │
+   │ ⑥ POST /api/auth/logout + CSRF 헤더                  │
+   ├───────────────────────▶│ logout(raw) ──────────────▶ 해당 sid 폐기
+   │◀── 쿠키 만료·성공 ─────┤                             │
+```
+
+### 프론트 및 Swagger 사용 순서
+
+1. 브라우저 전체 이동으로 `GET /oauth2/authorization/google?returnTo=/mypage`를 연다. Google의 승인된 리디렉션 URI는 계속 백엔드의 `/login/oauth2/code/google`이다. 프론트 복귀 URL에는 서비스 토큰을 넣지 않는다.
+2. 복귀하거나 새로고침하면 `GET /api/auth/csrf`로 새 `data.headerName`과 `data.token`을 받는다. 로그인 전 CSRF는 버린다.
+3. `POST /api/auth/refresh`에 `X-CSRF-TOKEN` 헤더를 보낸다. 요청 본문은 없다. 응답의 `data.accessToken`, `data.tokenType`(Bearer), `data.expiresIn`(기본 900초)을 사용한다. Refresh는 브라우저가 자동 교체한다.
+4. Access는 메모리에만 보관하고 `GET /api/auth/me`에 `Authorization: Bearer <accessToken>`을 전송한다. Swagger에서는 인증 그룹에서 교체한 뒤 회원 그룹의 **Authorize → bearerAuth**에 Access 값만 입력한다.
+5. `POST /api/auth/logout`은 Refresh 쿠키와 CSRF 헤더로 호출한다. 정상 응답은 `data.loggedOut=true`이다. 서버가 두 쿠키를 만료시키며 프론트에서는 Access·CSRF와 회원 캐시를 지운다.
+
+다른 출처에서 쿠키를 주고받는 요청에는 `credentials: 'include'`를 지정한다. JWT 모드의 허용 출처는 `FRONTEND_BASE_URL`이며 프론트와 API는 같은 사이트에 둔다.
+로컬 쿠키는 `RECRUIT_REFRESH`와 `RECRUIT_CSRF`이다. 운영에서는 두 이름에 `__Host-` 접두어가 붙고 Secure를 설정한다.
+두 쿠키 모두 HttpOnly, SameSite=Lax, Path=/이며 Domain을 설정하지 않는다. Refresh 쿠키의 수명은 최초 만료 시각까지 남은 시간이다.
+
+### 오류 처리
+
+| 오류 | 대응 |
+| --- | --- |
+| AUTH-006 | Access 만료. 탭 간에도 한 번만 재발급하고 대기한 API 요청에 새 Access를 공유한다. |
+| AUTH-005 | CSRF 불일치. CSRF를 다시 조회한다. 거부된 요청은 토큰 교체 전에 중단된다. |
+| AUTH-001, AUTH-007, AUTH-008, AUTH-009, AUTH-010 | 자동 재발급을 반복하지 않는다. 저장한 인증 상태를 지우고 로그인을 다시 시작한다. |
+| AUTH-004 | 계정 차단을 안내한다. |
+| AUTH-011 | Redis 장애. 콜백은 로그인 오류 화면으로 이동하며 API는 503을 반환한다. 교체 결과를 알 수 없으면 같은 Refresh를 자동 재전송하지 않는다. |
+
+동일 Refresh가 두 번 사용되면 먼저 발급받은 Access도 폐기된다. 자세한 정책은 [토큰 교체와 복구](token-rotation.md)를 참고한다.
+Google 회원 갱신과 Redis 생성은 별도 작업이다. Redis 장애로 로그인이 실패해도 회원 행은 남을 수 있다.
+
+## 기본 세션 모드의 처리 경로
 
 ```text
 그림 1. 브라우저부터 회원·세션 저장까지
@@ -95,7 +149,7 @@ OpenAPI JSON은 같은 서버의 `/v3/api-docs`(전체), `/v3/api-docs/auth`(인
 배포 스크립트가 읽는 서버의 `docker-compose.prod.yml`에도 네 환경변수를 전달하는 설정이 있어야 한다.
 로컬용과 운영용 클라이언트를 구분하며, 프론트엔드와 공유하는 것은 Swagger 주소와 API 주소다.
 
-브라우저에서 확인하는 순서:
+기본 세션 모드에서는 다음 순서로 확인한다.
 
 1. 인증 문서의 **Google 로그인 시작** 링크를 새 탭에서 연다. 이 경로와 Google 콜백은 페이지 이동 전용이다.
 2. 같은 브라우저의 회원 문서에서 `GET /api/auth/me`를 실행한다. 세션 쿠키는 브라우저가 자동으로 전송한다.
@@ -105,7 +159,7 @@ OpenAPI JSON은 같은 서버의 `/v3/api-docs`(전체), `/v3/api-docs/auth`(인
 로그인 후 복귀할 출처는 `FRONTEND_BASE_URL` 한 곳이다. CORS는 이 출처와 팀의 로컬·운영 프론트 주소를 허용한다.
 브라우저의 SameSite=Lax 정책은 CORS와 별도다. 세션을 확인할 때는 로컬끼리 또는 같은 사이트의 HTTPS 도메인끼리 연결한다.
 
-## 프론트엔드 연동
+## 기본 세션 모드의 프론트엔드 연동
 
 | 요청 | 동작 |
 | --- | --- |
@@ -125,7 +179,7 @@ OpenAPI JSON은 같은 서버의 `/v3/api-docs`(전체), `/v3/api-docs/auth`(인
 개발 쿠키는 `RECRUIT_SESSION`, 운영 쿠키는 `__Host-RECRUIT_SESSION`이다.
 운영 쿠키에는 Secure가 적용되며 공통으로 HttpOnly, SameSite=Lax, Path=/을 사용한다.
 
-## 실패와 재시도
+## 기본 세션 모드의 실패와 재시도
 
 ```text
 그림 3. 저장·응답 경계와 복구
@@ -163,7 +217,7 @@ Google 검증 실패 / state 불일치 / 인증 요청 만료
 ## 자동·수동 검증 구분
 
 `./gradlew test`는 Docker가 필요하다. Testcontainers의 격리 MySQL 8.4를 사용하므로 개인 로컬 DB를 변경하지 않는다.
-HTTP 테스트는 루프백 대체 OIDC 서버와 테스트용 키를 사용한다. Spring Security의 실제 code 교환·PKCE·서명·issuer·audience·nonce·만료 검증과 JDBC 세션 경로를 실행한다.
+HTTP 테스트는 루프백 대체 OIDC 서버와 테스트용 키를 사용한다. Spring Security의 실제 code 교환·PKCE·서명·issuer·audience·nonce·만료 검증과 JDBC 세션 경로를 실행한다. JWT 모드에서는 Redis 8.2를 추가로 사용해 교체·재사용·로그아웃·장애 복구와 Swagger 계약을 확인한다.
 테스트 서버가 `role=MASTER` claim을 제공해도 신규 서비스 회원은 MEMBER로 생성되는지 확인한다.
 
 실제 Google 동의 화면, 실제 클라이언트 자격 증명, 운영 HTTPS·프록시·브라우저 쿠키 동작은 자동 테스트의 검증 범위가 아니다.
