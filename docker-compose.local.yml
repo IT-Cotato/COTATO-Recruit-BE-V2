@@ -1,0 +1,12 @@
+# 로컬 Spring Boot에서만 접속할 수 있도록 루프백에 바인딩한다.
+name: recruit-local
+services:
+  redis:
+    extends:
+      file: docker-compose.prod.yml
+      service: redis
+    # 로컬 파일에는 Redis 하나만 있으므로 up과 down 모두 별도 프로필 없이 사용한다.
+    profiles: !reset []
+    restart: "no"
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
