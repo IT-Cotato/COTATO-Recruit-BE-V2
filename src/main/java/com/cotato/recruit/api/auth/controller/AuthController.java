@@ -55,7 +55,7 @@ public class AuthController {
     @Operation(tags = "인증", summary = "CSRF 토큰 조회", operationId = "getCsrfToken",
             description = """
                     비로그인 상태에서도 호출할 수 있다. 로그인 후에는 기존 토큰을 버리고 다시 조회한다.
-                    로그아웃 시 data.headerName을 헤더 이름으로, data.token을 그 값으로 사용한다.
+                    쿠키를 사용하는 인증 POST 요청에 data.headerName을 헤더 이름으로, data.token을 값으로 사용한다.
                     """)
     @GetMapping("/csrf")
     public ResponseEntity<ApiResponse<CsrfResponse>> csrf(@Parameter(hidden = true) CsrfToken token) {
