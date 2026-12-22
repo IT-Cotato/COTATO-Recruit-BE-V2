@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p8
 
 # 빌드 산출물과 캐시
 build/

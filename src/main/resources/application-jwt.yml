@@ -1,0 +1,14 @@
+app:
+  auth:
+    jwt:
+      issuer: ${JWT_ISSUER:cotato-recruit}
+      access:
+        audience: cotato-recruit-api
+        ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
+        private-key-path: ${JWT_ACCESS_PRIVATE_KEY_PATH}
+        public-key-path: ${JWT_ACCESS_PUBLIC_KEY_PATH}
+      refresh:
+        audience: cotato-recruit-refresh
+        ttl: ${JWT_REFRESH_TOKEN_TTL:7d}
+        private-key-path: ${JWT_REFRESH_PRIVATE_KEY_PATH}
+        public-key-path: ${JWT_REFRESH_PUBLIC_KEY_PATH}
