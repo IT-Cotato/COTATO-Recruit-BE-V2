@@ -47,3 +47,12 @@ springdoc:
     with-credentials: true
     disable-swagger-default-url: true
     deep-linking: true
+
+---
+# JWT 전환 전에는 Redis가 없어도 기존 JDBC 세션과 배포 헬스 체크가 동작해야 한다.
+spring:
+  config:
+    activate:
+      on-profile: "!redis"
+  autoconfigure:
+    exclude: org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
