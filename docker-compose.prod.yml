@@ -1,4 +1,6 @@
 # 운영용: 앱을 띄운다. 로컬 개발 DB 는 이 파일이 아니라 각자 설치한 MySQL 을 쓴다.
+# 앱을 띄울 때는 서버 .env에 GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+# GOOGLE_REDIRECT_URI, FRONTEND_BASE_URL도 설정한다. DB 단독 실행에는 필요하지 않다.
 #
 # 1. 운영 서버 (DB 는 Cloud SQL 처럼 밖에 있는 DB)
 #    .env 에 PROD_DB_URL, PROD_DB_USERNAME, PROD_DB_PASSWORD 를 넣는다.

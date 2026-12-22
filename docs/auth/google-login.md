@@ -80,6 +80,31 @@ OAuth 콜백 처리 중                   응답 전 세션 최종 상태
 역할·이메일·Google 토큰을 로그인 세션의 내부 principal에 복사하지 않는다.
 `/me`는 현재 DB 값을 반환한다. 이번 변경에서 나머지 모집·ADMIN API는 기본 거부한다.
 
+## Swagger와 연동 환경
+
+Swagger UI는 API 서버의 `/swagger-ui/index.html`에서 연다. 상단 목록으로 기능을 전환한다.
+OpenAPI JSON은 같은 서버의 `/v3/api-docs`(전체), `/v3/api-docs/auth`(인증), `/v3/api-docs/members`(회원)에 제공한다.
+
+| 구분 | 로컬 | 배포 후 |
+| --- | --- | --- |
+| Swagger UI | [로컬 문서](http://localhost:8080/swagger-ui/index.html) | [배포 문서](https://recruit-api.cotato.kr/swagger-ui/index.html) |
+| FRONTEND_BASE_URL | `http://localhost:3000` | `https://recruit.cotato.kr` |
+| GOOGLE_REDIRECT_URI | `http://localhost:8080/login/oauth2/code/google` | `https://recruit-api.cotato.kr/login/oauth2/code/google` |
+
+서버의 `.env`에는 해당 환경의 웹 클라이언트 ID·Secret과 위 두 URL을 함께 설정한다.
+배포 스크립트가 읽는 서버의 `docker-compose.prod.yml`에도 네 환경변수를 전달하는 설정이 있어야 한다.
+로컬용과 운영용 클라이언트를 구분하며, 프론트엔드와 공유하는 것은 Swagger 주소와 API 주소다.
+
+브라우저에서 확인하는 순서:
+
+1. 인증 문서의 **Google 로그인 시작** 링크를 새 탭에서 연다. 이 경로와 Google 콜백은 페이지 이동 전용이다.
+2. 같은 브라우저의 회원 문서에서 `GET /api/auth/me`를 실행한다. 세션 쿠키는 브라우저가 자동으로 전송한다.
+3. 인증 문서에서 `GET /api/auth/csrf`를 실행한 뒤 `data.token`을 로그아웃 요청의 `X-CSRF-TOKEN` 헤더에 넣는다.
+4. `POST /api/auth/logout` 성공 후 회원 정보가 401로 바뀌는지 확인한다.
+
+로그인 후 복귀할 출처는 `FRONTEND_BASE_URL` 한 곳이다. CORS는 이 출처와 팀의 로컬·운영 프론트 주소를 허용한다.
+브라우저의 SameSite=Lax 정책은 CORS와 별도다. 세션을 확인할 때는 로컬끼리 또는 같은 사이트의 HTTPS 도메인끼리 연결한다.
+
 ## 프론트엔드 연동
 
 | 요청 | 동작 |

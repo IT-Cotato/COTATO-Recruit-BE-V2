@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -88,6 +89,79 @@ class GoogleLoginIntegrationTest {
         assertThat(response.statusCode()).isEqualTo(401);
         assertThat(body(response).path("code").asString()).isEqualTo("AUTH-001");
         assertThat(response.headers().firstValue("Location")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://localhost:3000", "https://recruit.cotato.kr"})
+    void frontendCanSendSessionAndCsrfHeader(String origin) throws Exception {
+        var response = logoutPreflight(origin);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).contains(origin);
+        assertThat(response.headers().firstValue("Access-Control-Allow-Credentials")).contains("true");
+        assertThat(response.headers().firstValue("Access-Control-Allow-Headers").orElseThrow())
+                .containsIgnoringCase("X-CSRF-TOKEN");
+    }
+
+    @Test
+    void untrustedOriginDoesNotReceiveCredentialedCorsAccess() throws Exception {
+        var response = logoutPreflight("https://recruit.cotato.kr.example.org");
+        assertThat(response.statusCode()).isEqualTo(403);
+        assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+    }
+
+    private HttpResponse<String> logoutPreflight(String origin) throws Exception {
+        var request = HttpRequest.newBuilder(uri("/api/auth/logout"))
+                .header("Origin", origin)
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "X-CSRF-TOKEN")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void swaggerUiExposesSeparatePublicAuthAndMemberDocuments() throws Exception {
+        var ui = get("/swagger-ui/index.html");
+        assertThat(ui.statusCode()).isEqualTo(200);
+        assertThat(ui.body()).contains("swagger-ui");
+        var settings = body(get("/v3/api-docs/swagger-config"));
+        assertThat(settings.path("urls").toString()).contains("/v3/api-docs/auth", "/v3/api-docs/members");
+
+        var auth = body(get("/v3/api-docs/auth"));
+        var paths = auth.path("paths");
+        var login = paths.path("/oauth2/authorization/google").path("get");
+        assertThat(login.at("/parameters/0/name").asString()).isEqualTo("returnTo");
+        assertThat(login.at("/responses/302/headers/Location").isObject()).isTrue();
+        assertThat(login.at("/responses/400/content/application~1json/example/code").asString()).isEqualTo("COMMON-001");
+        assertThat(paths.path("/login/oauth2/code/google").at("/get/responses/302").isObject()).isTrue();
+        assertThat(paths.has("/api/auth/me")).isFalse();
+        assertThat(paths.path("/api/auth/csrf").path("get").path("parameters").isEmpty()).isTrue();
+        assertThat(successFields(auth, "/api/auth/csrf", "get")).contains("headerName", "token");
+        assertThat(successFields(auth, "/api/auth/logout", "post")).contains("loggedOut");
+        var logout = paths.path("/api/auth/logout").path("post");
+        assertThat(logout.at("/parameters/0/name").asString()).isEqualTo("X-CSRF-TOKEN");
+        assertThat(logout.at("/responses/403/content/application~1json/example/code").asString()).isEqualTo("AUTH-005");
+
+        var member = body(get("/v3/api-docs/members"));
+        assertThat(member.path("paths").has("/api/auth/logout")).isFalse();
+        assertThat(member.path("paths").has("/oauth2/authorization/google")).isFalse();
+        var me = member.path("paths").path("/api/auth/me").path("get");
+        assertThat(me.path("responses").propertyNames()).contains("200", "401", "403");
+        assertThat(me.path("parameters").isEmpty()).isTrue();
+        assertThat(me.at("/security/0/sessionCookie").isArray()).isTrue();
+        assertThat(member.at("/components/securitySchemes/sessionCookie/name").asString()).isEqualTo("RECRUIT_SESSION");
+        assertThat(successFields(member, "/api/auth/me", "get")).contains("memberId", "role", "status");
+
+        var all = body(get("/v3/api-docs"));
+        assertThat(all.path("paths").propertyNames()).containsAll(paths.propertyNames()).contains("/api/auth/me");
+        assertThat(all.at("/servers/0/url").asString()).isEqualTo("/");
+    }
+
+    private java.util.Collection<String> successFields(JsonNode spec, String path, String method) {
+        var schema = spec.path("paths").path(path).path(method).at("/responses/200/content/application~1json/schema");
+        var envelope = spec.at(schema.path("$ref").asString().substring(1));
+        var data = envelope.at("/properties/data/$ref").asString();
+        return spec.at(data.substring(1)).path("properties").propertyNames();
     }
 
     @Test
