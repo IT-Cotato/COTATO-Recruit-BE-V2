@@ -38,3 +38,8 @@ out/
 
 ### environment ###
 .env
+
+# JWT signing keys
+*.pem
+*.key
+*.p8
