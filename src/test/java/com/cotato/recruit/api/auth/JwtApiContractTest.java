@@ -7,8 +7,21 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 class JwtApiContractTest extends JwtHttpSupport {
+
+    @DynamicPropertySource
+    static void forwardedHeaders(DynamicPropertyRegistry registry) {
+        var yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new ClassPathResource("application-prod.yml"));
+        String key = "server.forward-headers-strategy";
+        String strategy = yaml.getObject().getProperty(key, "none");
+        registry.add(key, () -> strategy);
+    }
 
     @Test
     void swaggerGroupsDescribeRefreshCookiesAndBearerWithoutSessionAuth() throws Exception {
@@ -72,6 +85,22 @@ class JwtApiContractTest extends JwtHttpSupport {
         for (String path : List.of(REFRESH, LOGOUT)) {
             var request = HttpRequest.newBuilder(uri(path)).header("Origin", uri("").toString())
                     .header("X-CSRF-TOKEN", csrf).POST(HttpRequest.BodyPublishers.noBody()).build();
+            assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void swaggerBehindAnHttpsProxyCanRotateAndLogout() throws Exception {
+        login(StubGoogleProvider.Fault.NONE);
+        String csrf = csrf();
+        for (String path : List.of(REFRESH, LOGOUT)) {
+            var request = HttpRequest.newBuilder(uri(path))
+                    .header("Origin", "https://recruit-api.cotato.kr")
+                    .header("X-Forwarded-Host", "recruit-api.cotato.kr")
+                    .header("X-Forwarded-Proto", "https")
+                    .header("X-Forwarded-Port", "443")
+                    .header("X-CSRF-TOKEN", csrf)
+                    .POST(HttpRequest.BodyPublishers.noBody()).build();
             assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
         }
     }
