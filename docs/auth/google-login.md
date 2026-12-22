@@ -105,6 +105,17 @@ OpenAPI JSON은 같은 서버의 `/v3/api-docs`(전체), `/v3/api-docs/auth`(인
 로그인 후 복귀할 출처는 `FRONTEND_BASE_URL` 한 곳이다. CORS는 이 출처와 팀의 로컬·운영 프론트 주소를 허용한다.
 브라우저의 SameSite=Lax 정책은 CORS와 별도다. 세션을 확인할 때는 로컬끼리 또는 같은 사이트의 HTTPS 도메인끼리 연결한다.
 
+Google에 등록하는 URI는 백엔드의 `/login/oauth2/code/google`이다. 프론트 화면은 로그인 시작 시
+`/oauth2/authorization/google?returnTo=/mypage`처럼 상대 경로로 지정한다. 생략하면 홈으로 복귀한다.
+허용 범위 밖의 새 화면은 `LoginRedirectPolicy`와 경로 테스트를 함께 변경한다. Google에 등록하는 콜백은 그대로 유지한다.
+
+Swagger에서 로그아웃이 403이면 응답 본문을 구분한다.
+
+| 응답 | 확인할 항목 |
+| --- | --- |
+| `Invalid CORS request` | HTTPS 프록시가 원래 Host와 `X-Forwarded-Proto: https`를 전달하고, 운영 앱이 전달 헤더를 적용하는지 확인한다. 프록시는 클라이언트가 보낸 전달 헤더를 제거하거나 덮어써야 한다. |
+| `AUTH-005` | 같은 브라우저에서 로그인 **이후** 발급받은 최신 CSRF 토큰을 요청 헤더에 넣었는지 확인한다. |
+
 ## 프론트엔드 연동
 
 | 요청 | 동작 |
@@ -166,5 +177,6 @@ Google 검증 실패 / state 불일치 / 인증 요청 만료
 HTTP 테스트는 루프백 대체 OIDC 서버와 테스트용 키를 사용한다. Spring Security의 실제 code 교환·PKCE·서명·issuer·audience·nonce·만료 검증과 JDBC 세션 경로를 실행한다.
 테스트 서버가 `role=MASTER` claim을 제공해도 신규 서비스 회원은 MEMBER로 생성되는지 확인한다.
 
-실제 Google 동의 화면, 실제 클라이언트 자격 증명, 운영 HTTPS·프록시·브라우저 쿠키 동작은 자동 테스트의 검증 범위가 아니다.
+프록시 회귀 테스트는 운영 설정에서 `server.forward-headers-strategy`만 읽고, 내부 HTTP 요청에 HTTPS 전달 헤더를 붙여 로그아웃과 JDBC 세션 삭제를 검사한다.
+실제 Google 동의 화면, 실제 클라이언트 자격 증명, 운영 TLS 종단·프록시 구성·브라우저 쿠키 동작은 자동 테스트의 검증 범위가 아니다.
 수동 확인 시 실제 환경 값을 준비한 뒤 브라우저에서 로그인 시작·복귀·새 CSRF·내 정보·로그아웃 순서로 확인한다.
