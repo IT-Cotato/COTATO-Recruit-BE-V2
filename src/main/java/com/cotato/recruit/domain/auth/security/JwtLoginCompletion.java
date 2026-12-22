@@ -5,7 +5,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 /** Google 인증 요청을 보관한 임시 세션과 서비스 로그인 수명을 분리한다. */
@@ -21,8 +20,7 @@ public class JwtLoginCompletion {
         cookies.writeRefresh(response, tokens.startLogin(memberId));
     }
 
-    public void clearTemporarySession(HttpServletRequest request) {
-        SecurityContextHolder.clearContext();
+    public static void invalidateTemporarySession(HttpServletRequest request) {
         var session = request.getSession(false);
         if (session != null) session.invalidate();
     }

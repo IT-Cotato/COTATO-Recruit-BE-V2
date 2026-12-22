@@ -9,6 +9,7 @@ import com.cotato.recruit.domain.auth.security.GoogleLoginHandler;
 import com.cotato.recruit.domain.auth.security.GoogleLoginStartFilter;
 import com.cotato.recruit.domain.auth.security.GoogleOidcUserService;
 import com.cotato.recruit.domain.auth.security.JwtCookies;
+import com.cotato.recruit.domain.auth.security.JwtLoginCompletion;
 import com.cotato.recruit.domain.auth.token.TokenService;
 import jakarta.servlet.DispatcherType;
 import java.util.Optional;
@@ -27,11 +28,11 @@ import org.springframework.security.oauth2.client.web.DefaultOAuth2Authorization
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.savedrequest.NullRequestCache;
+import org.springframework.security.web.session.SessionManagementFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 @Configuration
@@ -55,12 +56,16 @@ public class SecurityConfig {
         resolver.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
         if (tokens.isPresent()) {
             // OAuth 요청 저장소만 임시 세션을 사용한다. API 인증은 매 요청마다 Bearer로 수행한다.
-            http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                            // ID 변경 후 응답 커밋 전에 삭제하면 기존 JDBC 행이 남는다. 원래 ID로 바로 폐기한다.
+                            .sessionAuthenticationStrategy((auth, request, response) ->
+                                    JwtLoginCompletion.invalidateTemporarySession(request)))
                     .csrf(csrf -> csrf.csrfTokenRepository(cookies.orElseThrow().csrfRepository()))
                     .logout(AbstractHttpConfigurer::disable)
                     .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, "/api/auth/refresh").permitAll())
-                    .addFilterBefore(new AccessTokenAuthenticationFilter(tokens.get(), apiHandler),
-                            AnonymousAuthenticationFilter.class);
+                    // Bearer 요청을 새 로그인으로 오인해 매번 CSRF 쿠키를 지우지 않도록 세션 처리 후 인증한다.
+                    .addFilterAfter(new AccessTokenAuthenticationFilter(tokens.get(), apiHandler),
+                            SessionManagementFilter.class);
         } else {
             http.csrf(Customizer.withDefaults())
                     .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)

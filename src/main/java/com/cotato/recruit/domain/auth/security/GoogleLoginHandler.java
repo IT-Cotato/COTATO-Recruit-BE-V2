@@ -43,7 +43,7 @@ public class GoogleLoginHandler implements AuthenticationSuccessHandler, Authent
         String returnTo = (String) request.getAttribute(GoogleAuthorizationRequestRepository.RETURN_TO);
         if (jwtLogin.isPresent()) {
             var login = jwtLogin.get();
-            login.clearTemporarySession(request);
+            SecurityContextHolder.clearContext();
             try {
                 login.complete(user.memberId(), response);
             } catch (RecruitException exception) {
@@ -73,7 +73,7 @@ public class GoogleLoginHandler implements AuthenticationSuccessHandler, Authent
     @Override
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
             AuthenticationException exception) throws IOException {
-        jwtLogin.ifPresent(login -> login.clearTemporarySession(request));
+        if (jwtLogin.isPresent()) JwtLoginCompletion.invalidateTemporarySession(request);
         String code = exception instanceof OAuth2AuthenticationException oauth
                 ? oauth.getError().getErrorCode() : "authentication_service_error";
         String publicCode = switch (code) {
