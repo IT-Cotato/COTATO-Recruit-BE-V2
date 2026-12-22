@@ -1,6 +1,6 @@
 # 서비스 JWT 발급과 검증
 
-`jwt` 프로필은 `JwtTokenProvider` 빈만 추가한다. [Google 로그인](google-login.md), `/api/auth/me`와 로그아웃은 기존 JDBC 세션을 사용한다. 이 단계에서 HTTP 엔드포인트, 쿠키, Bearer 필터와 Redis 토큰 저장소는 변경하지 않는다.
+`jwt` 프로필에서 `JwtTokenProvider`가 생성된다. `redis`도 함께 켜면 [로그인 상태와 토큰 교체](token-rotation.md)를 담당하는 `TokenService`가 추가된다. [Google 로그인](google-login.md), `/api/auth/me`와 로그아웃은 기존 JDBC 세션을 사용한다.
 
 ## 키 준비와 실행
 
@@ -47,8 +47,8 @@ SPRING_PROFILES_ACTIVE=local,jwt ./gradlew bootRun
 
 서명과 나머지 조건을 모두 통과하고 만료된 경우 `JwtVerificationException.Reason.EXPIRED`, 그 밖의 검증 실패는 `INVALID`이다. 원본 예외와 토큰은 오류에 포함하지 않는다.
 
-## 후속 연동 경계
+## 로그인 상태 확인
 
-유효한 JWT도 로그아웃되거나 권한이 바뀐 회원의 것일 수 있다. 발급기에는 저장소 상태가 없다. 다음 Refresh 후보를 여러 번 만들어도 이전 토큰은 자동으로 폐기되지 않는다. 후속 단계에서는 [Redis](redis.md)의 현재 로그인과 세대·해시를 원자적으로 비교하고 교체에 성공했을 때만 후보를 전달해야 한다. 현재 회원 상태와 권한은 MySQL에서 별도로 확인한다.
+유효한 JWT도 로그아웃되거나 권한이 바뀐 회원의 것일 수 있다. 발급기에는 저장소 상태가 없다. 다음 Refresh 후보를 여러 번 만들어도 이전 토큰은 자동으로 폐기되지 않는다. 애플리케이션에서는 `TokenService`를 통해 Redis의 로그인 상태와 MySQL의 회원 상태·권한을 함께 검사한다.
 
 `./gradlew test --tests '*Jwt*'`는 테스트용 키로 설정, 발급, 만료 경계와 잘못된 서명·클레임을 검사한다. 전체 회귀 검증은 Docker를 실행한 상태에서 `./gradlew clean build`로 수행한다.
