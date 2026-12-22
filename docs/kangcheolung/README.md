@@ -17,6 +17,7 @@ PR 별로 무엇을, 왜, 어떻게 했는지 정리한 문서다. 파일 이름
 | [18-cd-deploy.md](18-cd-deploy.md) | #18 · #19 | 서버 자동 배포와 복귀 |
 | [20-nginx-proxy.md](20-nginx-proxy.md) | #20 · #21 | 리버스 프록시, 80 포트 |
 | [23-nginx-https.md](23-nginx-https.md) | #23 · #24 | HTTPS 통합, 인증서 |
+| [32-env-file.md](32-env-file.md) | #32 | 환경 파일의 변수를 앱에 통째로 전달 |
 
 팀원이 올린 HTTPS 첫 연결(#22)과 Google 로그인(#25)은 여기에 정리하지 않았다. 로그인은 [google-login.md](../auth/google-login.md) 에 있다.
 
