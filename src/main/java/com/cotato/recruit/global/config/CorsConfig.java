@@ -2,6 +2,7 @@ package com.cotato.recruit.global.config;
 
 import com.cotato.recruit.domain.auth.AuthProperties;
 import java.util.List;
+import java.util.stream.Stream;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -18,7 +19,12 @@ public class CorsConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource(AuthProperties properties) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(properties.frontendBaseUrl().toString().replaceFirst("/$", "")));
+        // 로그인 복귀 주소는 환경마다 하나다. CORS는 팀의 운영·로컬 출처도 함께 허용한다.
+        config.setAllowedOrigins(Stream.of(
+                "https://recruit.cotato.kr",
+                "http://localhost:3000",
+                properties.frontendBaseUrl().toString().replaceFirst("/$", "")
+        ).distinct().toList());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

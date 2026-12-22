@@ -1,0 +1,100 @@
+name: CD
+
+# CI 가 develop push 에서 성공한 뒤에만 실행한다.
+# 이미지를 빌드해 Artifact Registry 에 올리는 데까지가 이 workflow 의 일이다.
+# 서버에 반영하는 일은 서버가 직접 하므로 여기서 서버에 접속하지 않는다.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [develop]
+
+permissions:
+  contents: read
+  id-token: write # Workload Identity 로 GCP 에 로그인하려면 필요하다.
+
+env:
+  IMAGE: us-west1-docker.pkg.dev/cotato-recruit-v2-261129-4477/recruit-images/recruit-app
+  SHA: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  # 1. 커밋 SHA 태그로 이미지를 올린다. 이전 커밋의 이미지도 언제든 다시 올릴 수 있다.
+  push-image:
+    # fork 의 PR 이 develop 이라는 이름의 브랜치로 CI 를 돌려도 실행되지 않도록 push 만 허용한다.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # 커밋마다 따로 묶어서, 대기 중인 다른 커밋의 이미지가 취소되지 않게 한다.
+    concurrency:
+      group: cd-image-${{ github.event.workflow_run.head_sha }}
+      cancel-in-progress: false
+
+    steps:
+      # CI 가 통과한 바로 그 커밋을 받는다.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      # 키 파일 없이 Workload Identity 로 로그인한다. (이 값들은 비밀이 아니다)
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/356616741342/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: recruit-github-deploy@cotato-recruit-v2-261129-4477.iam.gserviceaccount.com
+          token_format: access_token
+
+      - uses: docker/login-action@v4
+        with:
+          registry: us-west1-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      # 서버(x86)에서 돌 이미지를 만든다. 여기서는 latest 를 건드리지 않는다.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.SHA }}
+
+  # 2. 이 커밋이 지금 develop 의 끝일 때만 latest 를 옮긴다.
+  # 서버는 latest 를 보고 교체하므로, 옛 커밋의 재실행이 latest 를 되돌리지 못하게 한다.
+  promote-latest:
+    needs: push-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # latest 를 옮기는 일은 한 번에 하나씩 한다. 기다리는 것 중에는 가장 새로운 것만 남아도 충분하다.
+    concurrency:
+      group: cd-latest
+      cancel-in-progress: false
+
+    steps:
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/356616741342/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: recruit-github-deploy@cotato-recruit-v2-261129-4477.iam.gserviceaccount.com
+          token_format: access_token
+
+      - uses: docker/login-action@v4
+        with:
+          registry: us-west1-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: 이 커밋이 develop 의 끝이면 latest 로 옮긴다
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          head_sha=$(gh api "repos/${REPO}/commits/develop" --jq .sha)
+          if [ "$head_sha" = "$SHA" ]; then
+            docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}:${SHA}"
+            echo "latest 를 ${SHA} 로 옮겼다."
+          else
+            echo "develop 의 끝(${head_sha})이 아니라서 latest 는 그대로 둔다."
+          fi
