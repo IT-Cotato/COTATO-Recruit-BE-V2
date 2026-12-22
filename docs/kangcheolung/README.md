@@ -4,20 +4,29 @@ PR 별로 무엇을, 왜, 어떻게 했는지 정리한 문서다. 파일 이름
 
 ## 문서 목록
 
+작업 종류별로 폴더를 나눈다. 새 문서는 해당 폴더에 넣고 아래 표에 한 줄을 더한다.
+
+### 인프라 (`infra/`)
+
 | 문서 | 이슈 · PR | 내용 |
 |---|---|---|
-| [01-db-setup.md](01-db-setup.md) | #1 · #2 | DB 연동, 환경 설정, 프로필 |
-| [03-base-setup.md](03-base-setup.md) | #3 · #4 | 공통 응답, 예외, BaseEntity, CORS, Security, Swagger |
-| [05-coderabbit.md](05-coderabbit.md) | #5 · #6 | 자동 코드 리뷰 |
-| [07-exception-response.md](07-exception-response.md) | #7 · #8 | 예외 응답 버그 2건 |
-| [09-docker.md](09-docker.md) | #9 · #10 | Dockerfile, 운영용 compose |
-| [11-mysql.md](11-mysql.md) | #11 · #12 | PostgreSQL → MySQL |
-| [14-ci.md](14-ci.md) | #14 · #15 | 자동 빌드·테스트 |
-| [16-cd-image.md](16-cd-image.md) | #16 · #17 | 이미지 빌드와 업로드 |
-| [18-cd-deploy.md](18-cd-deploy.md) | #18 · #19 | 서버 자동 배포와 복귀 |
-| [20-nginx-proxy.md](20-nginx-proxy.md) | #20 · #21 | 리버스 프록시, 80 포트 |
-| [23-nginx-https.md](23-nginx-https.md) | #23 · #24 | HTTPS 통합, 인증서 |
-| [32-env-file.md](32-env-file.md) | #32 | 환경 파일의 변수를 앱에 통째로 전달 |
+| [01-db-setup.md](infra/01-db-setup.md) | #1 · #2 | DB 연동, 환경 설정, 프로필 |
+| [05-coderabbit.md](infra/05-coderabbit.md) | #5 · #6 | 자동 코드 리뷰 |
+| [09-docker.md](infra/09-docker.md) | #9 · #10 | Dockerfile, 운영용 compose |
+| [11-mysql.md](infra/11-mysql.md) | #11 · #12 | PostgreSQL → MySQL |
+| [14-ci.md](infra/14-ci.md) | #14 · #15 | 자동 빌드·테스트 |
+| [16-cd-image.md](infra/16-cd-image.md) | #16 · #17 | 이미지 빌드와 업로드 |
+| [18-cd-deploy.md](infra/18-cd-deploy.md) | #18 · #19 | 서버 자동 배포와 복귀 |
+| [20-nginx-proxy.md](infra/20-nginx-proxy.md) | #20 · #21 | 리버스 프록시, 80 포트 |
+| [23-nginx-https.md](infra/23-nginx-https.md) | #23 · #24 | HTTPS 통합, 인증서 |
+| [32-env-file.md](infra/32-env-file.md) | #32 · #33 | 환경 파일의 변수를 앱에 통째로 전달 |
+
+### 백엔드 (`backend/`)
+
+| 문서 | 이슈 · PR | 내용 |
+|---|---|---|
+| [03-base-setup.md](backend/03-base-setup.md) | #3 · #4 | 공통 응답, 예외, BaseEntity, CORS, Security, Swagger |
+| [07-exception-response.md](backend/07-exception-response.md) | #7 · #8 | 예외 응답 버그 2건 |
 
 팀원이 올린 HTTPS 첫 연결(#22)과 Google 로그인(#25)은 여기에 정리하지 않았다. 로그인은 [google-login.md](../auth/google-login.md) 에 있다.
 
