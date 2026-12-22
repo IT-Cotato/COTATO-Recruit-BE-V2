@@ -22,6 +22,10 @@ spring:
             redirect-uri: ${GOOGLE_REDIRECT_URI}
 
 server:
+  # 프록시(nginx)가 넘긴 X-Forwarded-Proto 로 원래 요청이 https 였는지 안다.
+  # 없으면 https 화면에서 보내는 POST 가 다른 출처로 보여 CORS 에서 막힌다.
+  # 8080 은 서버 안(127.0.0.1)에서만 열려 있어 밖에서는 프록시를 거쳐야만 들어온다.
+  forward-headers-strategy: framework
   servlet:
     session:
       cookie:

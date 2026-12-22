@@ -1,0 +1,11 @@
+# 서버에 /etc/systemd/system/recruit-certbot.timer 로 복사하고 `systemctl enable --now recruit-certbot.timer` 로 켠다.
+[Unit]
+Description=Check the HTTPS certificate twice a day
+
+[Timer]
+OnCalendar=*-*-* 03,15:00:00
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
