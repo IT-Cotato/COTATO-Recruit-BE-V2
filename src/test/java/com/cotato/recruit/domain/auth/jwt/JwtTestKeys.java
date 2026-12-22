@@ -7,8 +7,10 @@ import java.security.GeneralSecurityException;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
@@ -40,6 +42,10 @@ public final class JwtTestKeys {
         } catch (GeneralSecurityException ex) {
             throw new IllegalStateException(ex);
         }
+    }
+
+    public static JwtTokenProvider providerAt(Instant instant) {
+        return new JwtTokenProvider(properties(), Clock.fixed(instant, ZoneOffset.UTC), ACCESS, REFRESH);
     }
 
     public static Map<String, Path> writeKeys(Path directory) throws IOException {
