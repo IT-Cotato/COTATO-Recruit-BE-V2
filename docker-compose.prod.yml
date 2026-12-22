@@ -23,6 +23,11 @@ services:
       mysql:
         condition: service_healthy
         required: false
+    # .env 의 변수를 모두 앱에 넘긴다. 새 변수는 .env 에만 적으면 된다.
+    # 아래 environment 에는 compose 가 값을 고정하거나 기본값을 정하는 것만 적는다. 같은 이름이면 environment 가 우선한다.
+    env_file:
+      - path: .env
+        required: false
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_PROFILES_INCLUDE: ${SPRING_PROFILES_INCLUDE:-}
