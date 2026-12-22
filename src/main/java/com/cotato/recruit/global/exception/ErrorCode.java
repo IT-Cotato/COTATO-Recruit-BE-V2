@@ -23,7 +23,13 @@ public enum ErrorCode {
     AUTH_LOGIN_REQUIRED(HttpStatus.UNAUTHORIZED, "AUTH-001", "로그인이 필요합니다."),
     AUTH_ACCESS_DENIED(HttpStatus.FORBIDDEN, "AUTH-002", "접근 권한이 없습니다."),
     AUTH_ACCOUNT_BLOCKED(HttpStatus.FORBIDDEN, "AUTH-004", "이용이 제한된 계정입니다."),
-    AUTH_CSRF_INVALID(HttpStatus.FORBIDDEN, "AUTH-005", "유효한 CSRF 토큰이 필요합니다.");
+    AUTH_CSRF_INVALID(HttpStatus.FORBIDDEN, "AUTH-005", "유효한 CSRF 토큰이 필요합니다."),
+    AUTH_ACCESS_EXPIRED(HttpStatus.UNAUTHORIZED, "AUTH-006", "Access Token이 만료되었습니다."),
+    AUTH_ACCESS_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-007", "유효하지 않은 Access Token입니다."),
+    AUTH_REFRESH_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-008", "다시 로그인해야 합니다."),
+    AUTH_REFRESH_REUSED(HttpStatus.UNAUTHORIZED, "AUTH-009", "이미 사용한 Refresh Token입니다. 다시 로그인해 주세요."),
+    AUTH_LOGIN_REVOKED(HttpStatus.UNAUTHORIZED, "AUTH-010", "종료된 로그인입니다."),
+    AUTH_STORE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AUTH-011", "인증 저장소를 일시적으로 사용할 수 없습니다.");
 
     private final HttpStatus httpStatus;
     private final String code;
