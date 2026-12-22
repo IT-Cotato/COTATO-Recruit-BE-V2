@@ -1,12 +1,12 @@
 package com.cotato.recruit.domain.auth.security;
 
+import com.cotato.recruit.api.auth.dto.LogoutResponse;
 import com.cotato.recruit.global.common.response.ApiResponse;
 import com.cotato.recruit.global.common.response.ErrorResponse;
 import com.cotato.recruit.global.exception.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
@@ -42,7 +42,7 @@ public class ApiSecurityHandler implements AuthenticationEntryPoint, AccessDenie
     public void onLogoutSuccess(HttpServletRequest request, HttpServletResponse response,
             Authentication authentication) throws IOException {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        objectMapper.writeValue(response.getOutputStream(), ApiResponse.success(Map.of("loggedOut", true)));
+        objectMapper.writeValue(response.getOutputStream(), ApiResponse.success(new LogoutResponse(true)));
     }
 
     public void writeError(HttpServletRequest request, HttpServletResponse response, ErrorCode code)

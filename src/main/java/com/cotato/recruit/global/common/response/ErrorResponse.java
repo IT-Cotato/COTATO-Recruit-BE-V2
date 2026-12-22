@@ -2,6 +2,7 @@ package com.cotato.recruit.global.common.response;
 
 import com.cotato.recruit.global.exception.ErrorCode;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import lombok.Getter;
@@ -20,6 +21,7 @@ public class ErrorResponse {
     private final String method;
     private final String path;
 
+    @Schema(implementation = String.class, example = "2026-10-01 09:00:00")
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
     private final LocalDateTime timestamp = LocalDateTime.now();
 
