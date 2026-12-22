@@ -38,3 +38,12 @@ app:
   auth:
     frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:3000}
     authorization-request-timeout: 5m
+
+springdoc:
+  override-with-generic-response: false
+  default-produces-media-type: application/json
+  swagger-ui:
+    urls-primary-name: 인증
+    with-credentials: true
+    disable-swagger-default-url: true
+    deep-linking: true
