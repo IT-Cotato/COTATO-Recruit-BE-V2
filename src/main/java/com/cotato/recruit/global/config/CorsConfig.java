@@ -1,7 +1,9 @@
 package com.cotato.recruit.global.config;
 
 import com.cotato.recruit.domain.auth.AuthProperties;
+import com.cotato.recruit.domain.auth.security.JwtCookies;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,14 +19,12 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class CorsConfig {
 
     @Bean
-    public CorsConfigurationSource corsConfigurationSource(AuthProperties properties) {
+    public CorsConfigurationSource corsConfigurationSource(AuthProperties properties, Optional<JwtCookies> cookies) {
         CorsConfiguration config = new CorsConfiguration();
-        // 로그인 복귀 주소는 환경마다 하나다. CORS는 팀의 운영·로컬 출처도 함께 허용한다.
-        config.setAllowedOrigins(Stream.of(
-                "https://recruit.cotato.kr",
-                "http://localhost:3000",
-                properties.frontendBaseUrl().toString().replaceFirst("/$", "")
-        ).distinct().toList());
+        // 쿠키로 Access를 교환할 수 있는 JWT 모드에서는 해당 환경의 프론트 출처만 허용한다.
+        String frontend = properties.frontendBaseUrl().toString().replaceFirst("/$", "");
+        config.setAllowedOrigins(cookies.isPresent() ? List.of(frontend)
+                : Stream.of("https://recruit.cotato.kr", "http://localhost:3000", frontend).distinct().toList());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

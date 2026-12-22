@@ -2,12 +2,16 @@ package com.cotato.recruit.global.config;
 
 import com.cotato.recruit.domain.auth.AuthProperties;
 import com.cotato.recruit.domain.auth.LoginRedirectPolicy;
+import com.cotato.recruit.domain.auth.security.AccessTokenAuthenticationFilter;
 import com.cotato.recruit.domain.auth.security.ApiSecurityHandler;
 import com.cotato.recruit.domain.auth.security.GoogleAuthorizationRequestRepository;
 import com.cotato.recruit.domain.auth.security.GoogleLoginHandler;
 import com.cotato.recruit.domain.auth.security.GoogleLoginStartFilter;
 import com.cotato.recruit.domain.auth.security.GoogleOidcUserService;
+import com.cotato.recruit.domain.auth.security.JwtCookies;
+import com.cotato.recruit.domain.auth.token.TokenService;
 import jakarta.servlet.DispatcherType;
+import java.util.Optional;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,7 +27,9 @@ import org.springframework.security.oauth2.client.web.DefaultOAuth2Authorization
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -34,8 +40,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
 public class SecurityConfig {
 
     @Bean
-    public SecurityContextRepository securityContextRepository() {
-        return new HttpSessionSecurityContextRepository();
+    public SecurityContextRepository securityContextRepository(Optional<TokenService> tokens) {
+        return tokens.isPresent() ? new NullSecurityContextRepository() : new HttpSessionSecurityContextRepository();
     }
 
     @Bean
@@ -43,14 +49,26 @@ public class SecurityConfig {
             ClientRegistrationRepository registrations, GoogleAuthorizationRequestRepository authorizationRequests,
             GoogleOidcUserService oidcUserService, GoogleLoginHandler loginHandler,
             OAuth2AuthorizedClientService authorizedClients, SecurityContextRepository contexts,
-            LoginRedirectPolicy redirectPolicy, ApiSecurityHandler apiHandler) throws Exception {
+            LoginRedirectPolicy redirectPolicy, ApiSecurityHandler apiHandler,
+            Optional<TokenService> tokens, Optional<JwtCookies> cookies) throws Exception {
         var resolver = new DefaultOAuth2AuthorizationRequestResolver(registrations, "/oauth2/authorization");
         resolver.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
+        if (tokens.isPresent()) {
+            // OAuth 요청 저장소만 임시 세션을 사용한다. API 인증은 매 요청마다 Bearer로 수행한다.
+            http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                    .csrf(csrf -> csrf.csrfTokenRepository(cookies.orElseThrow().csrfRepository()))
+                    .logout(AbstractHttpConfigurer::disable)
+                    .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, "/api/auth/refresh").permitAll())
+                    .addFilterBefore(new AccessTokenAuthenticationFilter(tokens.get(), apiHandler),
+                            AnonymousAuthenticationFilter.class);
+        } else {
+            http.csrf(Customizer.withDefaults())
+                    .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
+                            .sessionFixation(fixation -> fixation.changeSessionId()))
+                    .logout(logout -> logout.logoutUrl("/api/auth/logout").logoutSuccessHandler(apiHandler));
+        }
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
-                .csrf(Customizer.withDefaults())
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
-                        .sessionFixation(fixation -> fixation.changeSessionId()))
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .requestCache(cache -> cache.requestCache(new NullRequestCache()))
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -62,7 +80,6 @@ public class SecurityConfig {
                                 .authorizationRequestRepository(authorizationRequests))
                         .userInfoEndpoint(endpoint -> endpoint.oidcUserService(oidcUserService))
                         .successHandler(loginHandler).failureHandler(loginHandler))
-                .logout(logout -> logout.logoutUrl("/api/auth/logout").logoutSuccessHandler(apiHandler))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/oauth2/authorization/google", "/login/oauth2/code/google",
