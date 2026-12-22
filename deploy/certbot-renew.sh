@@ -11,4 +11,6 @@ compose() {
 }
 
 compose run --rm --no-deps -T certbot renew "$@"
+# reload 는 요청만 보내고 끝나 실패를 알 수 없다. 새 인증서와 설정을 먼저 읽어 보고, 문제가 있으면 여기서 실패한다.
+compose exec -T nginx nginx -t
 compose exec -T nginx nginx -s reload
