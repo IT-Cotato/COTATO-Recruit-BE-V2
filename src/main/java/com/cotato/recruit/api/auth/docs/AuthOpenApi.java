@@ -1,0 +1,111 @@
+package com.cotato.recruit.api.auth.docs;
+
+import com.cotato.recruit.api.auth.dto.LogoutResponse;
+import com.cotato.recruit.global.common.response.ErrorResponse;
+import com.cotato.recruit.global.exception.ErrorCode;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.PathItem;
+import io.swagger.v3.oas.models.headers.Header;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.parameters.HeaderParameter;
+import io.swagger.v3.oas.models.parameters.QueryParameter;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.responses.ApiResponses;
+import java.lang.reflect.Type;
+import java.util.Map;
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.utils.SpringDocAnnotationsUtils;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.stereotype.Component;
+
+/** Spring Security 필터가 처리하는 경로를 전체 문서와 인증 그룹에만 추가한다. */
+@Component
+public class AuthOpenApi implements OpenApiCustomizer {
+
+    private static final String LOGIN = "/oauth2/authorization/google";
+    private static final String CALLBACK = "/login/oauth2/code/google";
+    private static final String LOGOUT = "/api/auth/logout";
+
+    @Override
+    public void customise(OpenAPI api) {
+        api.path(LOGIN, new PathItem().get(login(api)));
+        api.path(CALLBACK, new PathItem().get(callback()));
+        api.path(LOGOUT, new PathItem().post(logout(api)));
+    }
+
+    private Operation login(OpenAPI api) {
+        return operation("startGoogleLogin", "Google 로그인 시작")
+                .description("""
+                        로그인 버튼에서 브라우저 전체 페이지를 이 주소로 이동한다.
+                        [브라우저에서 시작하기](/oauth2/authorization/google?returnTo=/)
+
+                        인증 요청은 5분 동안 유효하며 같은 세션에서 마지막 요청만 유지한다.
+                        Swagger의 Try it out 또는 fetch로 Google 계정 선택 화면을 열 수 없다.
+                        """)
+                .addParametersItem(new QueryParameter().name("returnTo")
+                        .description("성공 후 프론트 경로. /, /recruitments, /mypage, /admin 및 해당 하위 경로만 허용한다.")
+                        .schema(new StringSchema()._default("/")).example("/mypage"))
+                .responses(new ApiResponses()
+                        .addApiResponse("302", redirect("Google 계정 선택 화면으로 이동"))
+                        .addApiResponse("400", error(api, ErrorCode.COMMON_BAD_REQUEST, "GET", LOGIN)));
+    }
+
+    private Operation callback() {
+        return operation("googleCallback", "Google 인증 콜백 · 자동 호출")
+                .description("""
+                        Google이 브라우저를 통해 호출한다. 프론트엔드에서 직접 호출하지 않는다.
+                        성공 시 백엔드가 회원과 세션을 저장하고 프론트의 returnTo로 이동한다.
+                        첫 가입 권한은 MEMBER다.
+
+                        실패 시 프론트의 `/login?authError=코드`로 이동한다.
+
+                        * OAUTH-001 — 사용자 취소
+                        * OAUTH-002 — 세션 불일치 또는 인증 요청 만료
+                        * OAUTH-003 — Google 인증 정보 검증 실패
+                        * AUTH-004 — 이용 제한 계정
+                        * COMMON-005 — 일시적인 인증 처리 오류
+                        """)
+                .addParametersItem(new QueryParameter().name("state").required(true)
+                        .description("로그인 시작 시 발급한 요청 식별값").schema(new StringSchema()))
+                .addParametersItem(new QueryParameter().name("code")
+                        .description("승인 시 Google에서 전달하는 일회용 인가 코드").schema(new StringSchema()))
+                .addParametersItem(new QueryParameter().name("error")
+                        .description("거절 시 code 대신 전달되는 오류").schema(new StringSchema()))
+                .responses(new ApiResponses().addApiResponse("302", redirect("프론트 성공 또는 오류 화면으로 이동")));
+    }
+
+    private Operation logout(OpenAPI api) {
+        var result = new ParameterizedTypeReference<com.cotato.recruit.global.common.response.ApiResponse<LogoutResponse>>() {};
+        return operation("logout", "로그아웃")
+                .description("현재 리쿠르팅 세션만 종료한다. 성공하면 회원 정보와 CSRF 토큰을 클라이언트에서 지운다.")
+                .addParametersItem(new HeaderParameter().name("X-CSRF-TOKEN").required(true)
+                        .description("같은 세션에서 GET /api/auth/csrf로 조회한 data.token").schema(new StringSchema()))
+                .responses(new ApiResponses()
+                        .addApiResponse("200", json(api, "세션 종료", result.getType(), null))
+                        .addApiResponse("403", error(api, ErrorCode.AUTH_CSRF_INVALID, "POST", LOGOUT)));
+    }
+
+    private Operation operation(String id, String summary) {
+        return new Operation().operationId(id).summary(summary).addTagsItem("인증");
+    }
+
+    private ApiResponse redirect(String description) {
+        return new ApiResponse().description(description)
+                .addHeaderObject("Location", new Header().description("이동할 URL").schema(new StringSchema().format("uri")));
+    }
+
+    private ApiResponse error(OpenAPI api, ErrorCode error, String method, String path) {
+        return json(api, error.getCode() + " · " + error.getMessage(), ErrorResponse.class, Map.of(
+                "success", false, "status", error.getHttpStatus().value(), "code", error.getCode(),
+                "message", error.getMessage(), "method", method, "path", path, "timestamp", "2026-10-01 09:00:00"));
+    }
+
+    private ApiResponse json(OpenAPI api, String description, Type type, Object example) {
+        var schema = SpringDocAnnotationsUtils.extractSchema(api.getComponents(), type, null, null, api.getSpecVersion());
+        var content = new Content().addMediaType("application/json", new MediaType().schema(schema).example(example));
+        return new ApiResponse().description(description).content(content);
+    }
+}

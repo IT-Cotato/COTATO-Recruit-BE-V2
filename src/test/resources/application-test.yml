@@ -1,0 +1,21 @@
+spring:
+  config:
+    import: ""
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-google-client
+            client-secret: test-google-secret
+logging:
+  level:
+    root: WARN
+    org.testcontainers: WARN
+    com.github.dockerjava: ERROR

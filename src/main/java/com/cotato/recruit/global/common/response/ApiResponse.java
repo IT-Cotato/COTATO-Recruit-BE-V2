@@ -2,6 +2,7 @@ package com.cotato.recruit.global.common.response;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
@@ -14,10 +15,13 @@ import org.springframework.http.HttpStatus;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class ApiResponse<T> {
 
+    @Schema(example = "true")
     private final boolean success;
+    @Schema(example = "200")
     private final int status;
     private final T data;
 
+    @Schema(implementation = String.class, example = "2026-10-01 09:00:00")
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
     private final LocalDateTime timestamp = LocalDateTime.now();
 
