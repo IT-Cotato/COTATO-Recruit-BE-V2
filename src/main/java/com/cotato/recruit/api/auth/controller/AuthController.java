@@ -48,7 +48,8 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<MyInfoResponse>> me(
             @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return ResponseUtils.ok(MyInfoResponse.from(memberLoginService.currentMember(principal.memberId())));
+        var member = principal.currentMember().orElseGet(() -> memberLoginService.currentMember(principal.memberId()));
+        return ResponseUtils.ok(MyInfoResponse.from(member));
     }
 
     @Operation(tags = "인증", summary = "CSRF 토큰 조회", operationId = "getCsrfToken",
