@@ -25,9 +25,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
@@ -49,6 +51,16 @@ import tools.jackson.databind.ObjectMapper;
 class GoogleLoginIntegrationTest {
 
     private static final StubGoogleProvider GOOGLE = new StubGoogleProvider();
+
+    @DynamicPropertySource
+    static void productionProxySetting(DynamicPropertyRegistry registry) {
+        // 운영 프로필을 활성화하지 않고 실제 프록시 설정 한 항목만 검증한다.
+        var yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new ClassPathResource("application-prod.yml"));
+        String key = "server.forward-headers-strategy";
+        String strategy = yaml.getObject().getProperty(key, "none");
+        registry.add(key, () -> strategy);
+    }
 
     @DynamicPropertySource
     static void providerEndpoints(DynamicPropertyRegistry registry) {
@@ -270,6 +282,34 @@ class GoogleLoginIntegrationTest {
         var blocked = get("/api/auth/me");
         assertThat(blocked.statusCode()).isEqualTo(403);
         assertThat(body(blocked).path("code").asString()).isEqualTo("AUTH-004");
+    }
+
+    @Test
+    void swaggerLogoutBehindHttpsProxyEndsSession() throws Exception {
+        login(StubGoogleProvider.Fault.NONE);
+        String authenticatedSession = sessionId();
+        String csrf = body(get("/api/auth/csrf")).at("/data/token").asString();
+
+        var rejected = proxiedLogout("https://other.example.org", csrf);
+        assertThat(rejected.statusCode()).isEqualTo(403);
+        assertThat(rejected.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+        assertThat(get("/api/auth/me").statusCode()).isEqualTo(200);
+
+        // 외부 HTTPS는 기본 포트 443이고 프록시와 테스트 서버 사이의 연결은 HTTP다.
+        var response = proxiedLogout("https://127.0.0.1", csrf);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(body(response).at("/data/loggedOut").asBoolean()).isTrue();
+        assertThat(sessions.findById(authenticatedSession)).isNull();
+        assertThat(get("/api/auth/me").statusCode()).isEqualTo(401);
+    }
+
+    private HttpResponse<String> proxiedLogout(String origin, String csrf) throws Exception {
+        var request = HttpRequest.newBuilder(uri("/api/auth/logout"))
+                .header("Origin", origin)
+                .header("X-Forwarded-Proto", "https")
+                .header("X-CSRF-TOKEN", csrf)
+                .POST(HttpRequest.BodyPublishers.noBody()).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     @Test
