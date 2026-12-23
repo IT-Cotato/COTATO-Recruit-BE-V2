@@ -45,10 +45,15 @@ dependencies {
 	testAnnotationProcessor 'org.projectlombok:lombok'
 }
 
+tasks.named('bootRun') {
+	systemProperty 'user.timezone', 'UTC'
+}
+
 // JVM 기본 시간대는 프로세스 전체에 적용되므로 각 비교군에 독립적인 테스트 워커를 사용한다.
 def memberTimeSpec = '**/MemberTimeZoneTest.class'
 tasks.named('test') {
 	useJUnitPlatform()
+	systemProperty 'user.timezone', 'UTC'
 	inputs.files(fileTree('deploy/member-time') { include '*.sql' })
 	exclude memberTimeSpec
 }

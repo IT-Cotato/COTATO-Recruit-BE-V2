@@ -16,8 +16,8 @@ RUN ./gradlew --no-daemon bootJar -x test \
 FROM eclipse-temurin:17-jre
 WORKDIR /app
 
-# 응답의 timestamp 가 서버 위치와 상관없이 한국 시간이 되도록 한다.
-ENV TZ=Asia/Seoul
+# 웹 서버와 docker exec로 실행하는 마스터 명령이 같은 UTC 기준으로 JDBC를 사용한다.
+ENV TZ=UTC
 
 # root 로 실행하지 않는다.
 RUN groupadd --system app && useradd --system --gid app app
