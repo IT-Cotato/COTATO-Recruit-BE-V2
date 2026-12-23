@@ -5,6 +5,8 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
 
 ## 실행 준비
 
+`./gradlew bootRun`은 JVM 기본 시간대를 UTC로 지정한다. IDE나 JAR로 직접 실행하면 `-Duser.timezone=UTC`를 VM 옵션으로 지정한다. 회원 `createdAt`은 UTC, 공통 응답 `timestamp`는 한국 시간이다. [시간대 실행·전환 기준](member-time-repair.md#앱-실행과-응답-시각)을 참고한다.
+
 1. MySQL 8.4에 로컬 DB와 사용자를 준비한다. 테이블은 Flyway가 생성한다.
 2. `.env.example`을 `.env`로 복사하고 DB 설정과 아래 값을 채운다. `.env`는 커밋하지 않는다.
 3. Google Cloud Console에서 웹 애플리케이션 OAuth 클라이언트를 만들고 `GOOGLE_REDIRECT_URI`와 정확히 같은 승인된 리디렉션 URI를 등록한다.

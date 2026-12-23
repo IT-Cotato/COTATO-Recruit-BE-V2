@@ -12,6 +12,11 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +30,39 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.session.Session;
 
 class GoogleJwtLoginIntegrationTest extends JwtHttpSupport {
+
+    @Test
+    void timestampsAreKoreanButJoinedAtMatchesRawUtcOnRefreshAndMe() throws Exception {
+        assertThat(ZoneId.systemDefault().normalized()).isEqualTo(ZoneOffset.UTC);
+        Instant start = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        var unauthorized = get(ME);
+        error(unauthorized, 401, "AUTH-001");
+        assertKoreanTimestamp(unauthorized, start);
+
+        assertThat(login(NONE).statusCode()).isEqualTo(302);
+        String raw = jdbc.queryForObject("SELECT CAST(created_at AS CHAR) FROM members", String.class);
+        Instant joinedAt = LocalDateTime.parse(raw.replace(' ', 'T')).toInstant(ZoneOffset.UTC);
+        assertThat(joinedAt).isBetween(start, Instant.now());
+
+        String csrf = csrf();
+        var refresh = post(REFRESH, csrf);
+        assertThat(refresh.statusCode()).isEqualTo(200);
+        assertKoreanTimestamp(refresh, start);
+        var data = body(refresh).path("data");
+        var profile = me(data.path("accessToken").asString());
+        assertThat(profile.statusCode()).isEqualTo(200);
+        assertKoreanTimestamp(profile, start);
+        String createdAt = data.at("/member/createdAt").asString();
+        assertThat(createdAt).endsWith("Z").isEqualTo(body(profile).at("/data/createdAt").asString());
+        assertThat(Instant.parse(createdAt)).isEqualTo(joinedAt);
+        assertThat(post(LOGOUT, csrf).statusCode()).isEqualTo(200);
+    }
+
+    private void assertKoreanTimestamp(HttpResponse<String> response, Instant start) {
+        LocalDateTime displayed = LocalDateTime.parse(body(response).path("timestamp").asString(),
+                DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss"));
+        assertThat(displayed.toInstant(ZoneOffset.ofHours(9))).isBetween(start, Instant.now());
+    }
 
     @Test
     void readingMyProfileDoesNotResetCsrf() throws Exception {

@@ -1,6 +1,8 @@
 package com.cotato.recruit.domain.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import com.cotato.recruit.MasterBootstrapCommand;
@@ -48,6 +50,18 @@ class MemberTimeZoneTest {
         jdbc.update("DELETE FROM members");
         when(clock.getZone()).thenReturn(new TimeConfig().clock().getZone());
         when(clock.instant()).thenReturn(JOINED);
+    }
+
+    @Test
+    void applicationRequiresUtcEvenThoughTheFixtureCanReproduceTheLegacyZone() {
+        // 이 테스트 컨텍스트는 main을 거치지 않으므로 서울의 과거 저장 오류도 계속 재현한다.
+        if ("Asia/Seoul".equals(System.getProperty("member.test.zone"))) {
+            assertThatThrownBy(TimeConfig::requireUtcJvm)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("-Duser.timezone=UTC");
+        } else {
+            assertThatCode(TimeConfig::requireUtcJvm).doesNotThrowAnyException();
+        }
     }
 
     @Test
