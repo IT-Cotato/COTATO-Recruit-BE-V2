@@ -55,4 +55,13 @@ public class Member extends BaseEntity {
 
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
+
+    public MemberRoleHistory initializeMaster() {
+        if (role != MemberRole.MEMBER || status != MemberStatus.ACTIVE) {
+            throw new IllegalStateException("활성 일반 회원만 최초 마스터로 지정할 수 있습니다.");
+        }
+        role = MemberRole.MASTER;
+        roleVersion++;
+        return MemberRoleHistory.initialMaster(id, roleVersion);
+    }
 }
