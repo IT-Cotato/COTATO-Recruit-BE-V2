@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -20,18 +21,37 @@ public class CorsConfig {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource(AuthProperties properties, Optional<JwtCookies> cookies) {
-        CorsConfiguration config = new CorsConfiguration();
-        // 쿠키로 Access를 교환할 수 있는 JWT 모드에서는 해당 환경의 프론트 출처만 허용한다.
         String frontend = properties.frontendBaseUrl().toString().replaceFirst("/$", "");
-        config.setAllowedOrigins(cookies.isPresent() ? List.of(frontend)
-                : Stream.of("https://recruit.cotato.kr", "http://localhost:3000", frontend).distinct().toList());
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-        config.setAllowedHeaders(List.of("*"));
+        var origins = cookies.isPresent() ? List.of(frontend)
+                : Stream.of("https://recruit.cotato.kr", "http://localhost:3000", frontend).distinct().toList();
+        var defaults = policy(origins, List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"), List.of("*"));
+        if (cookies.isEmpty() || properties.localFrontendBaseUrl() == null) {
+            return request -> defaults;
+        }
+
+        // 로컬 출처의 권한만 경로별로 좁힌다. 기존 프론트의 허용 메서드와 헤더는 그대로 둔다.
+        String local = properties.localFrontendBaseUrl().toString();
+        var routes = new UrlBasedCorsConfigurationSource();
+        routes.registerCorsConfiguration("/api/auth/csrf",
+                policy(List.of(local), List.of("GET"), List.of(HttpHeaders.CONTENT_TYPE)));
+        routes.registerCorsConfiguration("/api/auth/me",
+                policy(List.of(local), List.of("GET"), List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.AUTHORIZATION)));
+        var csrfPost = policy(List.of(local), List.of("POST"), List.of(HttpHeaders.CONTENT_TYPE, "X-CSRF-TOKEN"));
+        routes.registerCorsConfiguration("/api/auth/refresh", csrfPost);
+        routes.registerCorsConfiguration("/api/auth/logout", csrfPost);
+        // 매핑되지 않은 실제 요청도 CORS 필터에서 거부하도록 빈 정책을 반환한다.
+        routes.registerCorsConfiguration("/**", new CorsConfiguration());
+        return request -> local.equals(request.getHeader(HttpHeaders.ORIGIN))
+                ? routes.getCorsConfiguration(request) : defaults;
+    }
+
+    private CorsConfiguration policy(List<String> origins, List<String> methods, List<String> headers) {
+        var config = new CorsConfiguration();
+        config.setAllowedOrigins(origins);
+        config.setAllowedMethods(methods);
+        config.setAllowedHeaders(headers);
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
-
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", config);
-        return source;
+        return config;
     }
 }
