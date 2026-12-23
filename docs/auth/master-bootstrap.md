@@ -14,6 +14,8 @@ SELECT COUNT(*) AS master_count FROM members WHERE role = 'MASTER';
 
 ## 최초 지정 절차
 
+서버와 마스터 명령은 모두 [UTC JVM 검사](member-time-repair.md#앱-실행과-응답-시각)를 통과해야 한다. 기본 이미지의 `TZ=UTC`를 유지한다. 시간대 오류가 표시되면 DB 연결과 입력 전에 중단된 상태이므로 실행 환경부터 확인한다.
+
 1. 대상자가 실제 Google 계정으로 가입한 뒤 본인 계정과 회원 ID를 확인한다. 회원 ID는 재발급 응답의 `data.member.memberId` 또는 `GET /api/auth/me`의 `data.memberId`이다.
 2. 권한 있는 운영자가 대상자의 신원과 대상 환경을 독립적으로 확인한다. 보호된 DB 관리 경로에서 해당 회원의 `google_sub`, `role = 'MEMBER'`, `status = 'ACTIVE'`를 대조한다. 이메일 또는 표시 이름만 보고 지정하지 않는다. Google 식별자를 프론트 응답, 채팅, 티켓, 명령행 인자, 환경변수에 남기지 않는다.
 3. 배포된 앱과 같은 이미지·DB 설정으로 아래 명령을 한 번 실행한다. 예시는 이 저장소의 Docker Compose 환경이다. 별도 JVM이 뜨므로 메모리 여유를 먼저 확인한다.
