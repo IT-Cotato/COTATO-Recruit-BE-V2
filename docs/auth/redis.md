@@ -1,7 +1,7 @@
 # 인증용 Redis 실행 가이드
 
 현재 [Google 로그인](google-login.md)과 로그아웃은 MySQL의 Spring Session JDBC를 사용한다.
-`redis`와 `jwt` 프로필을 함께 켜면 [토큰 관리 서비스](token-rotation.md)가 Redis에 로그인 상태를 저장한다. 기존 회원·세션 테이블이나 API 계약은 바뀌지 않는다.
+`redis`와 `jwt` 프로필을 함께 켜면 [토큰 관리 서비스](token-rotation.md)가 Redis에 로그인 상태를 저장하며 [JWT HTTP 계약](google-login.md#jwt-인증-연동)이 적용된다. 기존 회원·세션 테이블은 그대로 사용한다.
 
 ## 활성화 방식
 
@@ -9,6 +9,7 @@
 | --- | --- | --- | --- |
 | 기존 환경 | 필요 없음 | `local` 또는 `prod` | Redis 연결을 생성하거나 점검하지 않는다. |
 | 로컬 개발 | 로컬 Compose | `local,redis` | Redis 연결을 포함한다. |
+| 로컬 JWT 인증 | 로컬 Compose | `local,jwt,redis` | Redis 연결과 [서명 키](jwt.md)가 필요하다. |
 | 운영 활성화 시 | 운영 Compose의 `redis` 서비스 | `prod`에 `redis` 추가 | Redis 연결을 포함한다. |
 
 Compose 프로필은 실행할 컨테이너를 선택하고 Spring 프로필은 앱의 Redis 연결을 켠다.

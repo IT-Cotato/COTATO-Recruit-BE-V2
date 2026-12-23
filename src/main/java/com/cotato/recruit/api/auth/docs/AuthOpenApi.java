@@ -14,26 +14,65 @@ import io.swagger.v3.oas.models.parameters.HeaderParameter;
 import io.swagger.v3.oas.models.parameters.QueryParameter;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
 import java.lang.reflect.Type;
+import java.util.List;
 import java.util.Map;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.utils.SpringDocAnnotationsUtils;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 
-/** Spring Security 필터가 처리하는 경로를 전체 문서와 인증 그룹에만 추가한다. */
+/** 활성 인증 방식에 맞게 필터 경로와 API 보안 요구사항을 문서화한다. */
 @Component
 public class AuthOpenApi implements OpenApiCustomizer {
 
     private static final String LOGIN = "/oauth2/authorization/google";
     private static final String CALLBACK = "/login/oauth2/code/google";
     private static final String LOGOUT = "/api/auth/logout";
+    private static final String REFRESH = "/api/auth/refresh";
+    private static final String ME = "/api/auth/me";
 
     @Override
     public void customise(OpenAPI api) {
         api.path(LOGIN, new PathItem().get(login(api)));
-        api.path(CALLBACK, new PathItem().get(callback()));
-        api.path(LOGOUT, new PathItem().post(logout(api)));
+        boolean jwt = usesBearer(api);
+        api.path(CALLBACK, new PathItem().get(callback(jwt)));
+        if (jwt) {
+            cookieOperation(api, REFRESH);
+            cookieOperation(api, LOGOUT);
+            customiseMember(api);
+        } else {
+            api.path(LOGOUT, new PathItem().post(logout(api)));
+        }
+    }
+
+    public void customiseMember(OpenAPI api) {
+        if (!usesBearer(api) || !api.getPaths().containsKey(ME)) return;
+        var me = api.getPaths().get(ME).getGet();
+        me.setSecurity(List.of(new SecurityRequirement().addList("bearerAuth")));
+        me.setDescription("Bearer Access Token으로 현재 로그인과 회원 상태를 확인한다. AUTH-006일 때만 한 번 재발급한다.");
+        me.getResponses().get("401").setDescription("AUTH-001 로그인 필요, AUTH-006 만료, AUTH-007 무효, AUTH-010 종료");
+        me.getResponses().addApiResponse("503", error(api, ErrorCode.AUTH_STORE_UNAVAILABLE, "GET", ME));
+    }
+
+    private boolean usesBearer(OpenAPI api) {
+        return api.getComponents().getSecuritySchemes().containsKey("bearerAuth");
+    }
+
+    private void cookieOperation(OpenAPI api, String path) {
+        var operation = api.getPaths().get(path).getPost();
+        operation.setSecurity(List.of(new SecurityRequirement().addList("refreshCookie")));
+        operation.addParametersItem(new HeaderParameter().name("X-CSRF-TOKEN").required(true)
+                .description("로그인 후 GET /api/auth/csrf에서 받은 data.token").schema(new StringSchema()));
+        var invalid = error(api, ErrorCode.AUTH_REFRESH_INVALID, "POST", path);
+        var forbidden = error(api, ErrorCode.AUTH_CSRF_INVALID, "POST", path);
+        if (REFRESH.equals(path)) {
+            invalid.setDescription("AUTH-001 회원 없음, AUTH-008 무효·만료, AUTH-009 재사용, AUTH-010 종료");
+            forbidden.setDescription("AUTH-004 계정 차단, AUTH-005 CSRF 검증 실패");
+        }
+        operation.getResponses().addApiResponse("401", invalid).addApiResponse("403", forbidden)
+                .addApiResponse("503", error(api, ErrorCode.AUTH_STORE_UNAVAILABLE, "POST", path));
     }
 
     private Operation login(OpenAPI api) {
@@ -53,11 +92,11 @@ public class AuthOpenApi implements OpenApiCustomizer {
                         .addApiResponse("400", error(api, ErrorCode.COMMON_BAD_REQUEST, "GET", LOGIN)));
     }
 
-    private Operation callback() {
+    private Operation callback(boolean jwt) {
         return operation("googleCallback", "Google 인증 콜백 · 자동 호출")
                 .description("""
                         Google이 브라우저를 통해 호출한다. 프론트엔드에서 직접 호출하지 않는다.
-                        성공 시 백엔드가 회원과 세션을 저장하고 프론트의 returnTo로 이동한다.
+                        %s
                         첫 가입 권한은 MEMBER다.
 
                         실패 시 프론트의 `/login?authError=코드`로 이동한다.
@@ -67,7 +106,9 @@ public class AuthOpenApi implements OpenApiCustomizer {
                         * OAUTH-003 — Google 인증 정보 검증 실패
                         * AUTH-004 — 이용 제한 계정
                         * COMMON-005 — 일시적인 인증 처리 오류
-                        """)
+                        """.formatted(jwt
+                        ? "HttpOnly Refresh 쿠키 발급 후 returnTo로 이동한다. 저장소 장애 시 AUTH-011로 복귀한다."
+                        : "회원과 세션을 저장하고 프론트의 returnTo로 이동한다."))
                 .addParametersItem(new QueryParameter().name("state").required(true)
                         .description("로그인 시작 시 발급한 요청 식별값").schema(new StringSchema()))
                 .addParametersItem(new QueryParameter().name("code")

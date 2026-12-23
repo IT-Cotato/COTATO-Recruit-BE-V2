@@ -3,85 +3,21 @@ package com.cotato.recruit.api.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.cotato.recruit.domain.auth.security.MemberPrincipal;
-import com.cotato.recruit.domain.member.repository.MemberRepository;
 import com.cotato.recruit.domain.member.service.GoogleProfile;
-import com.cotato.recruit.domain.member.service.MemberLoginService;
-import com.cotato.recruit.support.MySqlTestConfiguration;
 import com.cotato.recruit.support.StubGoogleProvider;
-import java.net.CookieManager;
-import java.net.CookiePolicy;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.session.Session;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("test")
-@Import(MySqlTestConfiguration.class)
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-class GoogleLoginIntegrationTest {
-
-    private static final StubGoogleProvider GOOGLE = new StubGoogleProvider();
-
-    @DynamicPropertySource
-    static void providerEndpoints(DynamicPropertyRegistry registry) {
-        registry.add("spring.security.oauth2.client.provider.google.authorization-uri", () -> GOOGLE.url("/authorize"));
-        registry.add("spring.security.oauth2.client.provider.google.token-uri", () -> GOOGLE.url("/token"));
-        registry.add("spring.security.oauth2.client.provider.google.jwk-set-uri", () -> GOOGLE.url("/jwks"));
-        registry.add("spring.security.oauth2.client.provider.google.user-info-uri", () -> GOOGLE.url("/userinfo"));
-        registry.add("spring.security.oauth2.client.registration.google.redirect-uri",
-                () -> "{baseUrl}/login/oauth2/code/google");
-    }
-
-    @LocalServerPort int port;
-    @Autowired ObjectMapper json;
-    @Autowired MemberRepository members;
-    @Autowired MemberLoginService logins;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired JdbcIndexedSessionRepository sessions;
-    @Autowired OAuth2AuthorizedClientService authorizedClients;
-    private CookieManager cookies;
-    private HttpClient client;
-
-    @BeforeEach
-    void reset() {
-        jdbc.update("DELETE FROM SPRING_SESSION");
-        members.deleteAll();
-        GOOGLE.reset();
-        cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
-        client = HttpClient.newBuilder().cookieHandler(cookies).followRedirects(HttpClient.Redirect.NEVER)
-                .connectTimeout(Duration.ofSeconds(10)).build();
-    }
-
-    @AfterAll
-    static void stopProvider() { GOOGLE.close(); }
+class GoogleLoginIntegrationTest extends GoogleHttpSupport {
 
     @Test
     void anonymousMeReturnsJson401() throws Exception {
@@ -107,16 +43,6 @@ class GoogleLoginIntegrationTest {
         var response = logoutPreflight("https://recruit.cotato.kr.example.org");
         assertThat(response.statusCode()).isEqualTo(403);
         assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
-    }
-
-    private HttpResponse<String> logoutPreflight(String origin) throws Exception {
-        var request = HttpRequest.newBuilder(uri("/api/auth/logout"))
-                .header("Origin", origin)
-                .header("Access-Control-Request-Method", "POST")
-                .header("Access-Control-Request-Headers", "X-CSRF-TOKEN")
-                .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
-                .build();
-        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     @Test
@@ -155,13 +81,6 @@ class GoogleLoginIntegrationTest {
         var all = body(get("/v3/api-docs"));
         assertThat(all.path("paths").propertyNames()).containsAll(paths.propertyNames()).contains("/api/auth/me");
         assertThat(all.at("/servers/0/url").asString()).isEqualTo("/");
-    }
-
-    private java.util.Collection<String> successFields(JsonNode spec, String path, String method) {
-        var schema = spec.path("paths").path(path).path(method).at("/responses/200/content/application~1json/schema");
-        var envelope = spec.at(schema.path("$ref").asString().substring(1));
-        var data = envelope.at("/properties/data/$ref").asString();
-        return spec.at(data.substring(1)).path("properties").propertyNames();
     }
 
     @Test
@@ -207,7 +126,7 @@ class GoogleLoginIntegrationTest {
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(body(response).path("data").path("role").asString()).isEqualTo("MEMBER");
         assertThat(members.count()).isEqualTo(1);
-        assertThat(GOOGLE.verifiedPkceRequests.get()).isEqualTo(1);
+        assertThat(google.verifiedPkceRequests.get()).isEqualTo(1);
     }
 
     @Test
@@ -227,7 +146,7 @@ class GoogleLoginIntegrationTest {
         var response = get("/login/oauth2/code/google?code=unused&state=wrong-state");
         assertThat(response.headers().firstValue("Location"))
                 .contains("http://localhost:3000/login?authError=OAUTH-002");
-        assertThat(GOOGLE.tokenRequests.get()).isZero();
+        assertThat(google.tokenRequests.get()).isZero();
         assertThat(members.count()).isZero();
     }
 
@@ -311,31 +230,6 @@ class GoogleLoginIntegrationTest {
         assertThat(response.headers().firstValue("Location")).isEmpty();
     }
 
-    private URI start() throws Exception {
-        var response = get("/oauth2/authorization/google?returnTo=%2Fmypage");
-        assertThat(response.statusCode()).isEqualTo(302);
-        return URI.create(response.headers().firstValue("Location").orElseThrow());
-    }
-
-    private HttpResponse<String> login(StubGoogleProvider.Fault fault) throws Exception {
-        URI authorization = start();
-        String code = GOOGLE.codeFor(authorization, fault);
-        String state = StubGoogleProvider.query(authorization.getRawQuery()).get("state");
-        return get("/login/oauth2/code/google?code=" + encode(code) + "&state=" + encode(state));
-    }
-
-    private HttpResponse<String> get(String path) throws Exception {
-        return client.send(HttpRequest.newBuilder(uri(path)).GET().build(), HttpResponse.BodyHandlers.ofString());
-    }
-
-    private HttpResponse<String> post(String path, String csrf) throws Exception {
-        return client.send(HttpRequest.newBuilder(uri(path)).header("X-CSRF-TOKEN", csrf)
-                .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
-    }
-
-    private JsonNode body(HttpResponse<String> response) { return json.readTree(response.body()); }
-    private URI uri(String path) { return URI.create("http://127.0.0.1:" + port + path); }
-    private String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
     private String sessionId() {
         String encoded = cookies.getCookieStore().getCookies().stream()
                 .filter(cookie -> cookie.getName().equals("RECRUIT_SESSION") && !cookie.getValue().isEmpty())

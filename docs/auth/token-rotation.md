@@ -2,7 +2,7 @@
 
 `TokenService`는 로그인마다 고유한 `sid`를 부여한다. 한 계정의 여러 기기에서 독립적으로 로그인할 수 있다.
 [JWT 키](jwt.md)와 [Redis](redis.md)를 준비하고 `SPRING_PROFILES_ACTIVE=local,jwt,redis`로 실행하면 서비스가 등록된다.
-현재 Google 콜백, 인증 필터, 쿠키, Swagger와 HTTP API는 기존 JDBC 세션을 사용한다.
+[Google 콜백과 HTTP API](google-login.md#jwt-인증-연동)도 두 프로필이 함께 활성화되면 이 서비스를 사용한다. OAuth 요청 정보만 임시 세션에 저장하고 서비스 로그인은 Redis에서 관리한다.
 
 ## 호출 계약
 

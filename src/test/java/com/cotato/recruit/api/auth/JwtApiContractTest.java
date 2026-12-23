@@ -1,0 +1,107 @@
+package com.cotato.recruit.api.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.cotato.recruit.support.StubGoogleProvider;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+class JwtApiContractTest extends JwtHttpSupport {
+
+    @DynamicPropertySource
+    static void forwardedHeaders(DynamicPropertyRegistry registry) {
+        var yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new ClassPathResource("application-prod.yml"));
+        String key = "server.forward-headers-strategy";
+        String strategy = yaml.getObject().getProperty(key, "none");
+        registry.add(key, () -> strategy);
+    }
+
+    @Test
+    void swaggerGroupsDescribeRefreshCookiesAndBearerWithoutSessionAuth() throws Exception {
+        var auth = body(get("/v3/api-docs/auth"));
+        var member = body(get("/v3/api-docs/members"));
+        var all = body(get("/v3/api-docs"));
+        assertThat(auth.path("paths").has(ME)).isFalse();
+        assertThat(member.path("paths").has(REFRESH)).isFalse();
+        assertThat(member.path("paths").has(LOGOUT)).isFalse();
+        for (var spec : List.of(auth, all)) {
+            assertThat(spec.at("/components/securitySchemes/refreshCookie/name").asString())
+                    .isEqualTo("RECRUIT_REFRESH");
+            assertThat(spec.path("paths").path("/login/oauth2/code/google").at("/get/description").asString())
+                    .contains("HttpOnly", "AUTH-011");
+            for (String path : List.of(REFRESH, LOGOUT)) {
+                var op = spec.path("paths").path(path).path("post");
+                assertThat(op.at("/security/0/refreshCookie").isArray()).isTrue();
+                assertThat(op.at("/parameters/0/name").asString()).isEqualTo("X-CSRF-TOKEN");
+                assertThat(op.at("/parameters/0/required").asBoolean()).isTrue();
+                assertThat(op.path("responses").propertyNames()).contains("200", "401", "403", "503");
+            }
+            assertThat(successFields(spec, REFRESH, "post"))
+                    .containsExactlyInAnyOrder("accessToken", "tokenType", "expiresIn");
+            assertThat(successFields(spec, LOGOUT, "post")).contains("loggedOut");
+        }
+        for (var spec : List.of(member, all)) {
+            assertThat(spec.at("/components/securitySchemes/bearerAuth/scheme").asString()).isEqualTo("bearer");
+            assertThat(spec.at("/components/securitySchemes").has("sessionCookie")).isFalse();
+            var me = spec.path("paths").path(ME).path("get");
+            assertThat(me.at("/security/0/bearerAuth").isArray()).isTrue();
+            assertThat(me.at("/responses/401/description").asString()).contains("AUTH-006", "AUTH-010");
+            assertThat(me.at("/responses/503").isObject()).isTrue();
+        }
+    }
+
+    @Test
+    void onlyConfiguredFrontendGetsCredentialedCorsAndAuthorizationPreflight() throws Exception {
+        String frontend = "http://localhost:3000";
+        for (String path : List.of(REFRESH, ME)) {
+            String method = path.equals(ME) ? "GET" : "POST";
+            String header = path.equals(ME) ? "Authorization" : "X-CSRF-TOKEN";
+            var request = HttpRequest.newBuilder(uri(path)).header("Origin", frontend)
+                    .header("Access-Control-Request-Method", method)
+                    .header("Access-Control-Request-Headers", header)
+                    .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
+            var result = client.send(request, HttpResponse.BodyHandlers.discarding());
+            assertThat(result.statusCode()).isEqualTo(200);
+            assertThat(result.headers().firstValue("Access-Control-Allow-Origin")).contains(frontend);
+            assertThat(result.headers().firstValue("Access-Control-Allow-Credentials")).contains("true");
+            assertThat(result.headers().firstValue("Access-Control-Allow-Headers").orElseThrow())
+                    .containsIgnoringCase(header);
+        }
+        assertThat(logoutPreflight("https://recruit.cotato.kr").statusCode()).isEqualTo(403);
+        assertThat(logoutPreflight("https://example.org").statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void sameOriginSwaggerCanRotateAndLogoutWithCsrf() throws Exception {
+        login(StubGoogleProvider.Fault.NONE);
+        String csrf = csrf();
+        for (String path : List.of(REFRESH, LOGOUT)) {
+            var request = HttpRequest.newBuilder(uri(path)).header("Origin", uri("").toString())
+                    .header("X-CSRF-TOKEN", csrf).POST(HttpRequest.BodyPublishers.noBody()).build();
+            assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void swaggerBehindAnHttpsProxyCanRotateAndLogout() throws Exception {
+        login(StubGoogleProvider.Fault.NONE);
+        String csrf = csrf();
+        for (String path : List.of(REFRESH, LOGOUT)) {
+            var request = HttpRequest.newBuilder(uri(path))
+                    .header("Origin", "https://recruit-api.cotato.kr")
+                    .header("X-Forwarded-Host", "recruit-api.cotato.kr")
+                    .header("X-Forwarded-Proto", "https")
+                    .header("X-Forwarded-Port", "443")
+                    .header("X-CSRF-TOKEN", csrf)
+                    .POST(HttpRequest.BodyPublishers.noBody()).build();
+            assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
+        }
+    }
+}
