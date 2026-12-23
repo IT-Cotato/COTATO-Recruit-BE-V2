@@ -31,9 +31,9 @@ public class SwaggerConfig {
             guide = """
                     [Google 로그인 시작](/oauth2/authorization/google?returnTo=/) 후 이 탭으로 돌아온다.
                     인증 그룹에서 GET /api/auth/csrf의 data.token을 X-CSRF-TOKEN으로 보내 POST /api/auth/refresh를 실행한다.
-                    data.member로 내 정보를 확인한다. 다시 조회할 때만 회원 그룹에서 Authorize의 bearerAuth에
-                    data.accessToken만 입력하고 GET /api/auth/me를 호출한다.
-                    로그아웃에도 CSRF 헤더가 필요하다. 재발급은 동시에 한 번만 실행한다.
+                    data.member로 내 정보를 확인한다. 회원과 관리자 API는 해당 그룹의 Authorize에서
+                    bearerAuth에 data.accessToken만 입력한다. 권한 변경과 로그아웃에도 CSRF 헤더가 필요하다.
+                    재발급은 동시에 한 번만 실행한다.
                     """;
         } else {
             components.addSecuritySchemes("sessionCookie", new SecurityScheme()
@@ -41,7 +41,7 @@ public class SwaggerConfig {
                     .description("Google 로그인 후 브라우저가 자동 전송하는 HttpOnly 세션 쿠키"));
             guide = """
                     [Google 로그인 시작](/oauth2/authorization/google?returnTo=/) 후 회원 그룹의 GET /api/auth/me로 확인한다.
-                    로그아웃은 로그인 후 새로 받은 CSRF 토큰을 요청 헤더에 넣어 호출한다.
+                    권한 변경과 로그아웃은 로그인 후 새로 받은 CSRF 토큰을 요청 헤더에 넣어 호출한다.
                     """;
         }
         return new OpenAPI()
