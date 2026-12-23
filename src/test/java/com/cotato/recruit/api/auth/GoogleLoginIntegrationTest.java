@@ -56,9 +56,15 @@ class GoogleLoginIntegrationTest extends GoogleHttpSupport {
         var settings = body(get("/v3/api-docs/swagger-config"));
         assertThat(settings.path("urls").toString()).contains("/v3/api-docs/auth", "/v3/api-docs/members");
         assertThat(settings.path("urls").toString()).contains("/v3/api-docs/admin-members");
-        var admin = body(get("/v3/api-docs/admin-members")).path("paths").path("/api/admin/members").path("get");
+        var adminPaths = body(get("/v3/api-docs/admin-members")).path("paths");
+        var admin = adminPaths.path("/api/admin/members").path("get");
         assertThat(admin.at("/security/0/sessionCookie").isArray()).isTrue();
         assertThat(admin.path("responses").has("503")).isFalse();
+        var patch = adminPaths.path("/api/admin/members/{memberId}/role").path("patch");
+        assertThat(patch.at("/security/0/sessionCookie").isArray()).isTrue();
+        assertThat(patch.path("responses").has("503")).isFalse();
+        assertThat(patch.path("parameters").values()).extracting(p -> p.path("name").asString())
+                .containsExactlyInAnyOrder("X-CSRF-TOKEN", "memberId");
 
         var auth = body(get("/v3/api-docs/auth"));
         var paths = auth.path("paths");
@@ -246,6 +252,27 @@ class GoogleLoginIntegrationTest extends GoogleHttpSupport {
         assertThat(get("/api/admin/members").statusCode()).isEqualTo(403);
         jdbc.update("UPDATE members SET role='MASTER', status='BLOCKED'");
         assertThat(body(get("/api/admin/members")).path("code").asString()).isEqualTo("AUTH-004");
+    }
+
+    @Test
+    void sessionRoleChangesRequireCsrfAndTheCurrentOperatorRole() throws Exception {
+        login(StubGoogleProvider.Fault.NONE);
+        long actor = members.findAll().get(0).getId();
+        long target = logins.login(new GoogleProfile("target", "target@example.test", "회원")).getId();
+        String csrf = body(get("/api/auth/csrf")).at("/data/token").asString();
+        String grant = "{\"role\":\"ADMIN\",\"expectedRoleVersion\":0}";
+        jdbc.update("UPDATE members SET role='ADMIN' WHERE id=?", actor);
+        var denied = patchRole(target, grant, null, null);
+        assertThat(denied.statusCode()).isEqualTo(403);
+        assertThat(body(denied).path("code").asString()).isEqualTo("AUTH-005");
+        var result = patchRole(target, grant, csrf, null);
+        assertThat(result.statusCode()).isEqualTo(200);
+        assertThat(body(result).at("/data/role").asString()).isEqualTo("ADMIN");
+        jdbc.update("UPDATE members SET role='MEMBER' WHERE id=?", actor);
+        var demoted = patchRole(target, "{\"role\":\"MEMBER\",\"expectedRoleVersion\":1}", csrf, null);
+        assertThat(demoted.statusCode()).isEqualTo(403);
+        assertThat(body(demoted).path("code").asString()).isEqualTo("AUTH-002");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member_role_histories", Long.class)).isOne();
     }
 
     private String sessionId() {
