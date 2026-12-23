@@ -65,12 +65,15 @@ class JwtApiContractTest extends JwtHttpSupport {
     }
 
     @Test
-    void adminMemberListHasItsOwnBearerDocumentAndIsIncludedInTheCompleteSpec() throws Exception {
+    void adminMemberOperationsHaveTheirOwnBearerDocumentAndAppearInTheCompleteSpec() throws Exception {
         String path = "/api/admin/members";
+        String rolePath = path + "/{memberId}/role";
         var admin = body(get("/v3/api-docs/admin-members"));
-        assertThat(admin.path("paths").propertyNames()).containsExactly(path);
-        assertThat(body(get("/v3/api-docs/auth")).path("paths").has(path)).isFalse();
-        assertThat(body(get("/v3/api-docs/members")).path("paths").has(path)).isFalse();
+        assertThat(admin.path("paths").propertyNames()).containsExactlyInAnyOrder(path, rolePath);
+        for (String other : List.of("auth", "members")) {
+            assertThat(body(get("/v3/api-docs/" + other)).path("paths").propertyNames())
+                    .doesNotContain(path, rolePath);
+        }
         for (var spec : List.of(admin, body(get("/v3/api-docs")))) {
             var op = spec.path("paths").path(path).path("get");
             assertThat(op.at("/security/0/bearerAuth").isArray()).isTrue();
@@ -80,7 +83,24 @@ class JwtApiContractTest extends JwtHttpSupport {
             assertThat(successFields(spec, path, "get")).containsExactlyInAnyOrder(
                     "summary", "content", "page", "size", "totalElements", "totalPages");
             assertThat(spec.at("/components/schemas/AdminMemberListItem/properties").propertyNames())
-                    .containsExactlyInAnyOrder("memberId", "displayName", "email", "createdAt", "role");
+                    .containsExactlyInAnyOrder("memberId", "displayName", "email", "createdAt", "role", "roleVersion");
+
+            var patch = spec.path("paths").path(rolePath).path("patch");
+            assertThat(patch.at("/security/0/bearerAuth").isArray()).isTrue();
+            assertThat(patch.path("parameters").values()).anySatisfy(header -> {
+                assertThat(header.path("name").asString()).isEqualTo("X-CSRF-TOKEN");
+                assertThat(header.path("in").asString()).isEqualTo("header");
+                assertThat(header.path("required").asBoolean()).isTrue();
+            });
+            assertThat(patch.path("responses").propertyNames()).contains("200", "400", "401", "403", "404", "409", "503");
+            assertThat(patch.at("/responses/503/content/application~1json/example/method").asString()).isEqualTo("PATCH");
+            assertThat(successFields(spec, rolePath, "patch")).containsExactlyInAnyOrder(
+                    "memberId", "previousRole", "role", "roleVersion", "changed");
+            var request = spec.at("/components/schemas/ChangeMemberRoleRequest");
+            assertThat(request.path("required").values()).extracting(p -> p.asString())
+                    .containsExactlyInAnyOrder("role", "expectedRoleVersion");
+            assertThat(request.at("/properties/role/enum").values()).extracting(p -> p.asString())
+                    .containsExactlyInAnyOrder("MEMBER", "ADMIN");
         }
     }
 
@@ -105,6 +125,8 @@ class JwtApiContractTest extends JwtHttpSupport {
         assertThat(logoutPreflight("https://recruit.cotato.kr").statusCode()).isEqualTo(403);
         assertThat(logoutPreflight("https://local-recruit.cotato.kr:3000").statusCode()).isEqualTo(403);
         assertThat(preflight("https://local-recruit.cotato.kr:3000", "/api/admin/members", "GET", "Authorization")
+                .statusCode()).isEqualTo(403);
+        assertThat(preflight("https://local-recruit.cotato.kr:3000", "/api/admin/members/1/role", "PATCH", "Authorization")
                 .statusCode()).isEqualTo(403);
         assertThat(logoutPreflight("https://example.org").statusCode()).isEqualTo(403);
     }

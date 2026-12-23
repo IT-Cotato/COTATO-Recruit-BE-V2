@@ -23,11 +23,12 @@ public record MemberListResponse(
             @Schema(description = "Google 표시 이름", types = {"string", "null"}) String displayName,
             String email,
             @Schema(description = "가입 일시(UTC)", example = "2026-01-02T03:04:05.123456Z") OffsetDateTime createdAt,
-            @Schema(description = "실제 권한. 마스터는 MASTER로 표시한다.") MemberRole role
+            @Schema(description = "실제 권한. 마스터는 MASTER로 표시한다.") MemberRole role,
+            @Schema(description = "권한 변경 요청의 expectedRoleVersion으로 전달하는 값", minimum = "0") long roleVersion
     ) {
         static Item from(MemberListRepository.Row row) {
             return new Item(row.getId().toString(), row.getDisplayName(), row.getEmail(),
-                    row.getCreatedAt().atOffset(ZoneOffset.UTC), row.getRole());
+                    row.getCreatedAt().atOffset(ZoneOffset.UTC), row.getRole(), row.getRoleVersion());
         }
     }
 

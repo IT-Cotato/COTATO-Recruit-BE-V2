@@ -1,6 +1,8 @@
 package com.cotato.recruit.domain.member.entity;
 
 import com.cotato.recruit.global.common.entity.BaseEntity;
+import com.cotato.recruit.global.exception.ErrorCode;
+import com.cotato.recruit.global.exception.RecruitException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -11,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -55,6 +58,40 @@ public class Member extends BaseEntity {
 
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
+
+    public void requireOperator() {
+        if (status != MemberStatus.ACTIVE) {
+            throw new RecruitException(ErrorCode.AUTH_ACCOUNT_BLOCKED);
+        }
+        if (!MemberRole.OPERATORS.contains(role)) {
+            throw new RecruitException(ErrorCode.AUTH_ACCESS_DENIED);
+        }
+    }
+
+    public Optional<MemberRoleHistory> changeRole(long actorId, MemberRole next, long expectedRoleVersion) {
+        if (id == actorId) {
+            throw new RecruitException(ErrorCode.MEMBER_SELF_ROLE_CHANGE);
+        }
+        if (role == MemberRole.MASTER) {
+            throw new RecruitException(ErrorCode.MEMBER_MASTER_PROTECTED);
+        }
+        if ((next != MemberRole.ADMIN && next != MemberRole.MEMBER) || expectedRoleVersion < 0) {
+            throw new RecruitException(ErrorCode.COMMON_BAD_REQUEST);
+        }
+        if (roleVersion != expectedRoleVersion) {
+            throw new RecruitException(ErrorCode.MEMBER_ROLE_CONFLICT);
+        }
+        if (role == next) {
+            return Optional.empty();
+        }
+        if (next == MemberRole.ADMIN && status != MemberStatus.ACTIVE) {
+            throw new RecruitException(ErrorCode.MEMBER_BLOCKED_GRANT);
+        }
+        var previous = role;
+        role = next;
+        roleVersion++;
+        return Optional.of(MemberRoleHistory.roleChanged(actorId, id, previous, role, roleVersion));
+    }
 
     public MemberRoleHistory initializeMaster() {
         if (role != MemberRole.MEMBER || status != MemberStatus.ACTIVE) {

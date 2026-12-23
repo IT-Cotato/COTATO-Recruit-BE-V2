@@ -65,6 +65,19 @@ public class MemberRoleHistory {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    static MemberRoleHistory roleChanged(long actorId, long memberId, MemberRole previousRole,
+            MemberRole newRole, long roleVersion) {
+        var history = new MemberRoleHistory();
+        history.targetMemberId = memberId;
+        history.actorType = ActorType.MEMBER;
+        history.actorMemberId = actorId;
+        history.previousRole = previousRole;
+        history.newRole = newRole;
+        history.changeType = newRole == MemberRole.ADMIN ? ChangeType.GRANT_ADMIN : ChangeType.REVOKE_ADMIN;
+        history.roleVersion = roleVersion;
+        return history;
+    }
+
     static MemberRoleHistory initialMaster(long memberId, long roleVersion) {
         var history = new MemberRoleHistory();
         history.targetMemberId = memberId;

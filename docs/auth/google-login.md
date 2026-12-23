@@ -1,7 +1,7 @@
 # Google 단일 로그인
 
 Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `jwt`와 `redis`를 함께 활성화하면 [JWT 인증 연동](#jwt-인증-연동)을 사용한다. 기본 환경은 기존 Spring Session JDBC 인증을 유지한다.
-신규 회원은 `MEMBER`로 가입한다. [최초 마스터 지정과 이력 확인](master-bootstrap.md)은 별도 운영 명령으로 수행한다. [운영진 회원 목록](#운영진-회원-목록)에서 검색과 집계를 제공한다. 권한 변경·이력 조회 API는 후속 범위이다.
+신규 회원은 `MEMBER`로 가입한다. [최초 마스터 지정과 이력 확인](master-bootstrap.md)은 별도 운영 명령으로 수행한다. 운영진과 마스터는 [회원 목록](#운영진-회원-목록)을 조회하고 [다른 회원의 권한](#회원-권한-변경)을 변경할 수 있다.
 
 ## 실행 준비
 
@@ -67,12 +67,13 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
 
 ### JWT 인증 API의 로컬 HTTPS 출처
 
-백엔드에서 `LOCAL_FRONTEND_BASE_URL=https://local-recruit.cotato.kr:3000`을 지정하면 아래 다섯 경로에만 해당 출처를 추가로 허용한다. 생략하거나 비우면 비활성화된다. 다른 주소를 입력하면 설정 검증에 실패한다. 운영 Compose에서 `.env` 변경을 반영하려면 앱 컨테이너를 재생성한다.
+백엔드에서 `LOCAL_FRONTEND_BASE_URL=https://local-recruit.cotato.kr:3000`을 지정하면 아래 경로에만 해당 출처를 추가로 허용한다. 생략하거나 비우면 비활성화된다. 다른 주소를 입력하면 설정 검증에 실패한다. 운영 Compose에서 `.env` 변경을 반영하려면 앱 컨테이너를 재생성한다.
 
 | 요청 | 로컬 CORS 사전 요청에서 허용하는 헤더 |
 | --- | --- |
 | `GET /api/auth/csrf` | `Content-Type` |
 | `GET /api/auth/me`, `GET /api/admin/members` | `Authorization`, `Content-Type` |
+| `PATCH /api/admin/members/{memberId}/role` | `Authorization`, `Content-Type`, `X-CSRF-TOKEN` |
 | `POST /api/auth/refresh`, `POST /api/auth/logout` | `X-CSRF-TOKEN`, `Content-Type` |
 
 같은 브라우저 프로필에서 두 프론트가 같은 API의 Refresh 쿠키를 공유한다. 운영 API에 연결하는 경우 개발 전용 프로필과 테스트 계정을 사용하고, 연동이 끝나면 추가 출처 설정을 제거한다.
@@ -93,9 +94,44 @@ JWT 모드에서는 `Authorization: Bearer {accessToken}`을 보내고 세션 �
 예를 들어 `GET /api/admin/members?role=ADMIN&keyword=team&page=0&size=20`은 이름 또는 이메일에 `team`이 있는 운영진과 마스터를 조회한다.
 
 - `data.summary`의 `totalCount`, `adminCount`, `memberCount`는 차단 계정도 포함한 전체 회원 기준이며 검색 결과와 독립적이다.
-- `data.content`의 각 항목은 `memberId`(문자열), `displayName`(없으면 null), `email`, `createdAt`(UTC), `role`(실제 권한)을 제공한다.
+- `data.content`의 각 항목은 `memberId`(문자열), `displayName`(없으면 null), `email`, `createdAt`(UTC), `role`(실제 권한), `roleVersion`(권한 버전)을 제공한다.
 - `data.totalElements`, `data.totalPages`는 필터와 검색을 적용한 수치다. 결과가 없거나 마지막 페이지를 넘으면 200과 빈 목록을 반환한다.
 - 잘못된 필터·검색 길이·페이지 입력은 400(`COMMON-001`)이다. 조회는 권한이나 권한 이력을 변경하지 않는다.
+
+### 회원 권한 변경
+
+활성 `ADMIN`과 `MASTER`가 다른 회원의 `MEMBER` ↔ `ADMIN` 전환을 요청한다. 본인과 마스터의 권한은 잠근다.
+
+1. 목록에서 변경할 회원의 `memberId`, `role`, `roleVersion`을 확인한다. 로그인 시 갱신되는 내 정보의 `version`은 사용하지 않는다.
+2. 변경을 확정한 경우에만 `PATCH /api/admin/members/{memberId}/role`을 호출한다. 목록과 같은 인증 수단에 `Content-Type: application/json`, `X-CSRF-TOKEN`을 추가한다. JWT에서도 CSRF 쿠키 전송을 위해 `credentials: 'include'`가 필요하다. 취소 시 요청하지 않는다.
+3. 성공하면 목록과 집계를 다시 조회한다. 변경된 권한은 커밋 이후 다음 요청부터 적용된다. 강등된 회원은 기존 로그인으로 일반 회원 기능을 계속 사용할 수 있다.
+
+예를 들어 권한 버전이 0인 일반 회원을 운영진으로 변경하는 요청 본문은 다음과 같다.
+
+```json
+{"role":"ADMIN","expectedRoleVersion":0}
+```
+
+성공 시 HTTP 200의 `data` 예시이다.
+
+```json
+{"memberId":"42","previousRole":"MEMBER","role":"ADMIN","roleVersion":1,"changed":true}
+```
+
+버전이 일치하고 현재 권한과 요청 권한이 같으면 `changed=false`이며 변경 이력과 버전은 그대로 유지된다. 실제 변경 시 요청자와 대상 회원을 ID 오름차순으로 잠그고 요청자의 권한을 재확인한다. 대상의 권한 갱신과 이력 저장은 같은 MySQL 트랜잭션에서 처리한다.
+
+| HTTP | 코드 | 처리 |
+| --- | --- | --- |
+| 400 | `COMMON-001` | 양수 회원 ID, `MEMBER` 또는 `ADMIN`, 0 이상의 정수 버전을 확인한다. |
+| 401 | 인증 오류 | 로그인과 Access 만료 여부를 확인한다. |
+| 403 | `AUTH-005` | CSRF 조회 후 헤더와 쿠키를 확인한다. 인증보다 먼저 거부될 수 있다. |
+| 403 | `AUTH-002`, `AUTH-004` | 운영진 권한 또는 계정 상태를 확인하고 관리자 요청을 중단한다. |
+| 403 | `MEMBER-002`, `MEMBER-003` | 각각 본인, 마스터는 변경할 수 없다. |
+| 404 | `MEMBER-001` | 대상이 존재하지 않는다. 목록을 다시 조회한다. |
+| 409 | `MEMBER-004` | 권한이 이미 변경됐다. 목록을 다시 조회하고 사용자에게 재확인한다. 자동으로 덮어쓰지 않는다. |
+| 409 | `MEMBER-005` | 차단된 회원은 승격할 수 없다. 기존 운영진 권한 회수는 가능하다. |
+
+응답 유실 시에도 목록에서 최신 권한과 버전을 확인한다. 동일 요청을 다시 보내면 기존 변경이 반영된 경우 `MEMBER-004`가 발생한다.
 
 ### Google 로그인 후 복귀 환경 선택
 
@@ -186,7 +222,7 @@ OAuth 콜백 처리 중                   응답 전 세션 최종 상태
 ## Swagger와 연동 환경
 
 Swagger UI는 API 서버의 `/swagger-ui/index.html`에서 연다. 상단 목록으로 기능을 전환한다.
-OpenAPI JSON은 같은 서버의 `/v3/api-docs`(전체), `/v3/api-docs/auth`(인증), `/v3/api-docs/members`(회원)에 제공한다.
+OpenAPI JSON은 같은 서버의 `/v3/api-docs`(전체), `/v3/api-docs/auth`(인증), `/v3/api-docs/members`(회원), `/v3/api-docs/admin-members`(관리자 · 회원)에 제공한다.
 
 | 구분 | 로컬 | 배포 후 |
 | --- | --- | --- |

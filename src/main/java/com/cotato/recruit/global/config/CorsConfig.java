@@ -38,6 +38,9 @@ public class CorsConfig {
                 List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.AUTHORIZATION));
         routes.registerCorsConfiguration("/api/auth/me", bearerGet);
         routes.registerCorsConfiguration("/api/admin/members", bearerGet);
+        routes.registerCorsConfiguration("/api/admin/members/{memberId}/role",
+                policy(List.of(local), List.of("PATCH"),
+                        List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, "X-CSRF-TOKEN")));
         var csrfPost = policy(List.of(local), List.of("POST"), List.of(HttpHeaders.CONTENT_TYPE, "X-CSRF-TOKEN"));
         routes.registerCorsConfiguration("/api/auth/refresh", csrfPost);
         routes.registerCorsConfiguration("/api/auth/logout", csrfPost);

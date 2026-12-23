@@ -47,7 +47,9 @@ class AdminMemberListIntegrationTest extends JwtHttpSupport {
         assertThat(data.path("totalPages").asInt()).isEqualTo(2);
         assertThat(data.path("content").size()).isOne();
         var row = data.at("/content/0");
-        assertThat(row.propertyNames()).containsExactlyInAnyOrder("memberId", "displayName", "email", "createdAt", "role");
+        assertThat(row.propertyNames()).containsExactlyInAnyOrder(
+                "memberId", "displayName", "email", "createdAt", "role", "roleVersion");
+        assertThat(row.path("roleVersion").asLong()).isZero();
         assertThat(row.path("memberId").isString()).isTrue();
         assertThat(row.path("email").asString()).isEqualTo("second@example.test");
         assertThat(row.path("createdAt").asString()).isEqualTo("2026-01-02T03:04:05.123456Z");

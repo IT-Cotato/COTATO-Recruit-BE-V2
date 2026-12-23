@@ -73,6 +73,7 @@ abstract class GoogleHttpSupport {
     @BeforeEach
     void reset() {
         jdbc.update("DELETE FROM SPRING_SESSION");
+        jdbc.update("DELETE FROM member_role_histories");
         members.deleteAll();
         google.reset();
         cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
@@ -129,6 +130,15 @@ abstract class GoogleHttpSupport {
     HttpResponse<String> post(String path, String csrf) throws Exception {
         return client.send(HttpRequest.newBuilder(uri(path)).header("X-CSRF-TOKEN", csrf)
                 .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    HttpResponse<String> patchRole(long targetId, String payload, String csrf, String access) throws Exception {
+        var request = HttpRequest.newBuilder(uri("/api/admin/members/" + targetId + "/role"))
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(payload));
+        if (csrf != null) request.header("X-CSRF-TOKEN", csrf);
+        if (access != null) request.header("Authorization", "Bearer " + access);
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     JsonNode body(HttpResponse<String> response) { return json.readTree(response.body()); }
