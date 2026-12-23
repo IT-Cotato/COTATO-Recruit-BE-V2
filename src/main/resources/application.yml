@@ -37,6 +37,7 @@ server:
 app:
   auth:
     frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:3000}
+    local-frontend-base-url: ${LOCAL_FRONTEND_BASE_URL:}
     authorization-request-timeout: 5m
     grants:
       namespace: ${AUTH_REDIS_NAMESPACE:local}
