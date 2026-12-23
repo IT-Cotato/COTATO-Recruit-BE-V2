@@ -37,6 +37,7 @@ public class AuthOpenApi implements OpenApiCustomizer {
     private static final String ME = "/api/auth/me";
     private static final String ADMIN_MEMBERS = "/api/admin/members";
     private static final String MEMBER_ROLE = ADMIN_MEMBERS + "/{memberId}/role";
+    private static final String ROLE_HISTORIES = ADMIN_MEMBERS + "/role-histories";
     private final LoginRedirectPolicy redirectPolicy;
 
     @Override
@@ -55,7 +56,7 @@ public class AuthOpenApi implements OpenApiCustomizer {
 
     public void customiseMember(OpenAPI api) {
         if (!usesBearer(api)) return;
-        for (String path : List.of(ME, ADMIN_MEMBERS, MEMBER_ROLE)) {
+        for (String path : List.of(ME, ADMIN_MEMBERS, MEMBER_ROLE, ROLE_HISTORIES)) {
             if (!api.getPaths().containsKey(path)) continue;
             var item = api.getPaths().get(path);
             boolean patch = MEMBER_ROLE.equals(path);

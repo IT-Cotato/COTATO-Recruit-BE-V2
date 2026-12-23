@@ -68,11 +68,12 @@ class JwtApiContractTest extends JwtHttpSupport {
     void adminMemberOperationsHaveTheirOwnBearerDocumentAndAppearInTheCompleteSpec() throws Exception {
         String path = "/api/admin/members";
         String rolePath = path + "/{memberId}/role";
+        String historyPath = path + "/role-histories";
         var admin = body(get("/v3/api-docs/admin-members"));
-        assertThat(admin.path("paths").propertyNames()).containsExactlyInAnyOrder(path, rolePath);
+        assertThat(admin.path("paths").propertyNames()).containsExactlyInAnyOrder(path, rolePath, historyPath);
         for (String other : List.of("auth", "members")) {
             assertThat(body(get("/v3/api-docs/" + other)).path("paths").propertyNames())
-                    .doesNotContain(path, rolePath);
+                    .doesNotContain(path, rolePath, historyPath);
         }
         for (var spec : List.of(admin, body(get("/v3/api-docs")))) {
             var op = spec.path("paths").path(path).path("get");
@@ -84,6 +85,18 @@ class JwtApiContractTest extends JwtHttpSupport {
                     "summary", "content", "page", "size", "totalElements", "totalPages");
             assertThat(spec.at("/components/schemas/AdminMemberListItem/properties").propertyNames())
                     .containsExactlyInAnyOrder("memberId", "displayName", "email", "createdAt", "role", "roleVersion");
+
+            var history = spec.path("paths").path(historyPath).path("get");
+            assertThat(history.at("/security/0/bearerAuth").isArray()).isTrue();
+            assertThat(history.path("responses").propertyNames()).contains("200", "400", "401", "403", "503");
+            assertThat(history.at("/responses/503/content/application~1json/example/method").asString()).isEqualTo("GET");
+            assertThat(history.path("parameters").values()).extracting(p -> p.path("name").asString())
+                    .containsExactlyInAnyOrder("targetMemberId", "actorMemberId", "changeType", "page", "size");
+            assertThat(successFields(spec, historyPath, "get")).containsExactlyInAnyOrder(
+                    "content", "page", "size", "totalElements", "totalPages");
+            assertThat(spec.at("/components/schemas/AdminMemberRoleHistoryItem/properties").propertyNames())
+                    .containsExactlyInAnyOrder("historyId", "targetMemberId", "targetDisplayName", "actorType",
+                            "actorMemberId", "actorDisplayName", "previousRole", "newRole", "changeType", "roleVersion", "createdAt");
 
             var patch = spec.path("paths").path(rolePath).path("patch");
             assertThat(patch.at("/security/0/bearerAuth").isArray()).isTrue();
@@ -126,6 +139,8 @@ class JwtApiContractTest extends JwtHttpSupport {
         assertThat(logoutPreflight("https://local-recruit.cotato.kr:3000").statusCode()).isEqualTo(403);
         assertThat(preflight("https://local-recruit.cotato.kr:3000", "/api/admin/members", "GET", "Authorization")
                 .statusCode()).isEqualTo(403);
+        assertThat(preflight("https://local-recruit.cotato.kr:3000", "/api/admin/members/role-histories",
+                "GET", "Authorization").statusCode()).isEqualTo(403);
         assertThat(preflight("https://local-recruit.cotato.kr:3000", "/api/admin/members/1/role", "PATCH", "Authorization")
                 .statusCode()).isEqualTo(403);
         assertThat(logoutPreflight("https://example.org").statusCode()).isEqualTo(403);
