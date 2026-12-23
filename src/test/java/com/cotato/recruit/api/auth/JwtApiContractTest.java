@@ -80,7 +80,7 @@ class JwtApiContractTest extends JwtHttpSupport {
             assertThat(successFields(spec, path, "get")).containsExactlyInAnyOrder(
                     "summary", "content", "page", "size", "totalElements", "totalPages");
             assertThat(spec.at("/components/schemas/AdminMemberListItem/properties").propertyNames())
-                    .containsExactlyInAnyOrder("memberId", "displayName", "email", "createdAt", "role");
+                    .containsExactlyInAnyOrder("memberId", "displayName", "email", "createdAt", "role", "roleVersion");
         }
     }
 
