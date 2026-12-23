@@ -27,6 +27,7 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
             "/api/auth/csrf, GET, Content-Type",
             "/api/auth/me, GET, Authorization",
             "/api/admin/members, GET, Authorization",
+            "/api/admin/members/role-histories, GET, Authorization",
             "/api/admin/members/1/role, PATCH, Authorization",
             "/api/auth/refresh, POST, X-CSRF-TOKEN",
             "/api/auth/logout, POST, X-CSRF-TOKEN"
@@ -58,6 +59,9 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
             "/api/auth/me/extra, GET, Authorization",
             "/api/admin/members, POST, Authorization",
             "/api/admin/members, GET, X-Unapproved",
+            "/api/admin/members/role-histories, POST, Authorization",
+            "/api/admin/members/role-histories, GET, X-Unapproved",
+            "/api/admin/members/role-histories/1, GET, Authorization",
             "/api/admin/members/1, GET, Authorization",
             "/api/admin/members/1/role, PUT, Authorization",
             "/api/admin/members/1/role, PATCH, X-Unapproved",
@@ -79,6 +83,23 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
                     .containsIgnoringCase("Authorization").containsIgnoringCase("Content-Type")
                     .containsIgnoringCase("X-CSRF-TOKEN");
         }
+    }
+
+    @Test
+    void localHistoryGetEnforcesAuthenticationAndOperatorAccess() throws Exception {
+        var history = uri("/api/admin/members/role-histories?changeType=GRANT_ADMIN");
+        var anonymous = sendLocal(HttpRequest.newBuilder(history));
+        assertAllowed(anonymous, LOCAL);
+        error(anonymous, 401, "AUTH-001");
+        login(StubGoogleProvider.Fault.NONE);
+        String bearer = "Bearer " + exchange(csrf());
+        var denied = sendLocal(HttpRequest.newBuilder(history).header("Authorization", bearer));
+        assertAllowed(denied, LOCAL);
+        error(denied, 403, "AUTH-002");
+        jdbc.update("UPDATE members SET role='ADMIN'");
+        var allowed = sendLocal(HttpRequest.newBuilder(history).header("Authorization", bearer));
+        assertAllowed(allowed, LOCAL);
+        assertThat(allowed.statusCode()).isEqualTo(200);
     }
 
     @Test
