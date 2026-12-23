@@ -16,7 +16,7 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
 | `GOOGLE_CLIENT_SECRET` | 서버 전용 비밀 값 |
 | `GOOGLE_REDIRECT_URI` | Google에 등록한 백엔드 콜백 URL |
 | `FRONTEND_BASE_URL` | 프론트엔드 origin. 로컬 기본값은 `http://localhost:3000` |
-| `LOCAL_FRONTEND_BASE_URL` | 선택 사항. JWT 인증 API에 추가로 허용할 로컬 HTTPS 출처. 기본값은 비활성화 |
+| `LOCAL_FRONTEND_BASE_URL` | 선택 사항. JWT 인증 API의 로컬 HTTPS 출처와 `client=local` 복귀 주소를 함께 활성화한다. 기본값은 비활성화 |
 
 운영 프로필에는 `GOOGLE_REDIRECT_URI`, `FRONTEND_BASE_URL`을 명시한다. 운영 콜백과 프론트엔드는 HTTPS를 사용한다.
 운영 compose도 위 변수를 앱 컨테이너에 전달한다. MySQL만 실행하는 경우에는 OAuth 값이 필요하지 않다.
@@ -31,7 +31,7 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
 ```text
 브라우저                    API                         저장소
    │ ① Google 로그인 시작    │                             │
-   ├───────────────────────▶│ state·nonce·PKCE 저장 ────▶ JDBC 임시 세션
+   ├───────────────────────▶│ state·nonce·PKCE 및 복귀 정보 ▶ JDBC 임시 세션
    │◀── Google로 302 ───────┤                             │
    │ ② Google 콜백          │                             │
    ├───────────────────────▶│ OIDC 검증·회원 갱신 ──────▶ MySQL
@@ -73,8 +73,21 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
 | `GET /api/auth/me` | `Authorization`, `Content-Type` |
 | `POST /api/auth/refresh`, `POST /api/auth/logout` | `X-CSRF-TOKEN`, `Content-Type` |
 
-로그인 복귀 주소는 계속 `FRONTEND_BASE_URL`을 따른다. 세션 모드의 CORS 정책과 Google 콜백 주소도 그대로 유지된다.
 같은 브라우저 프로필에서 두 프론트가 같은 API의 Refresh 쿠키를 공유한다. 운영 API에 연결하는 경우 개발 전용 프로필과 테스트 계정을 사용하고, 연동이 끝나면 추가 출처 설정을 제거한다.
+
+### Google 로그인 후 복귀 환경 선택
+
+로그인 버튼은 API의 `GET /oauth2/authorization/google`로 브라우저 전체를 이동시킨다. `client`는 서버에 설정한 프론트를 선택한다. Google에 등록하는 주소는 두 환경 모두 API의 `/login/oauth2/code/google`이다. 프론트 주소를 Google에 추가할 필요가 없다.
+
+| 시작 쿼리 예시 | 사용 조건 | 성공 시 복귀 예시 |
+| --- | --- | --- |
+| `?returnTo=/mypage` 또는 `?client=web&returnTo=/mypage` | 모든 모드 | `FRONTEND_BASE_URL`의 `/mypage` |
+| `?client=local&returnTo=/mypage` | JWT 모드에서 위 로컬 HTTPS 출처가 설정된 경우 | `https://local-recruit.cotato.kr:3000/mypage` |
+
+- `returnTo`의 기본값은 `/`이다. `/`, `/recruitments`, `/mypage`, `/admin`과 해당 하위 경로를 사용한다. 쿼리를 포함할 때는 경로 전체를 하나의 파라미터로 인코딩한다.
+- 빈 `client`, 허용되지 않은 환경, 중복된 `client` 또는 `returnTo`, 외부 URL은 Google 이동 전에 HTTP 400(`COMMON-001`)으로 거부한다.
+- 서버는 검증한 환경과 경로를 OAuth 요청에 저장한다. 콜백의 `client`와 `returnTo`는 무시한다. 같은 세션에서는 마지막 요청 1개만 5분 동안 유효하다.
+- 취소·인증 검증 실패·저장소 장애 시 선택한 프론트의 `/login?authError=코드`로 이동한다. 요청이 없거나 만료·재사용됐거나 `state`가 다르면 기본 프론트의 `/login?authError=OAUTH-002`로 이동한다. 로그인 도중 로컬 설정이 비활성화된 경우도 같다.
 
 ### 오류 처리
 
@@ -170,7 +183,7 @@ OpenAPI JSON은 같은 서버의 `/v3/api-docs`(전체), `/v3/api-docs/auth`(인
 3. 인증 문서에서 `GET /api/auth/csrf`를 실행한 뒤 `data.token`을 로그아웃 요청의 `X-CSRF-TOKEN` 헤더에 넣는다.
 4. `POST /api/auth/logout` 성공 후 회원 정보가 401로 바뀌는지 확인한다.
 
-로그인 후 복귀할 출처는 `FRONTEND_BASE_URL` 한 곳이다. 기본 세션 모드의 CORS는 이 출처와 팀의 로컬·운영 프론트 주소를 허용한다.
+기본 세션 모드에서는 `client`를 생략하거나 `web`을 사용한다. 복귀할 출처는 `FRONTEND_BASE_URL` 한 곳이다. 기본 세션 모드의 CORS는 이 출처와 팀의 로컬·운영 프론트 주소를 허용한다.
 브라우저의 SameSite=Lax 정책은 CORS와 별도다. 세션을 확인할 때는 로컬끼리 또는 같은 사이트의 HTTPS 도메인끼리 연결한다.
 
 ## 기본 세션 모드의 프론트엔드 연동

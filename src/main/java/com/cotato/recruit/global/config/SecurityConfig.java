@@ -41,6 +41,11 @@ import org.springframework.web.cors.CorsConfigurationSource;
 public class SecurityConfig {
 
     @Bean
+    public LoginRedirectPolicy loginRedirectPolicy(AuthProperties properties, Optional<JwtCookies> cookies) {
+        return new LoginRedirectPolicy(properties, cookies.isPresent());
+    }
+
+    @Bean
     public SecurityContextRepository securityContextRepository(Optional<TokenService> tokens) {
         return tokens.isPresent() ? new NullSecurityContextRepository() : new HttpSessionSecurityContextRepository();
     }

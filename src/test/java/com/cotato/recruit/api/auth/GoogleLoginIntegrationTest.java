@@ -60,6 +60,9 @@ class GoogleLoginIntegrationTest extends GoogleHttpSupport {
         var paths = auth.path("paths");
         var login = paths.path("/oauth2/authorization/google").path("get");
         assertThat(login.at("/parameters/0/name").asString()).isEqualTo("returnTo");
+        assertThat(login.at("/parameters/1/name").asString()).isEqualTo("client");
+        assertThat(login.at("/parameters/1/schema/enum")).isEqualTo(json.readTree("[\"web\"]"));
+        assertThat(login.path("description").asString()).doesNotContain("client=local");
         assertThat(login.at("/responses/302/headers/Location").isObject()).isTrue();
         assertThat(login.at("/responses/400/content/application~1json/example/code").asString()).isEqualTo("COMMON-001");
         assertThat(paths.path("/login/oauth2/code/google").at("/get/responses/302").isObject()).isTrue();
@@ -86,9 +89,10 @@ class GoogleLoginIntegrationTest extends GoogleHttpSupport {
         assertThat(all.at("/servers/0/url").asString()).isEqualTo("/");
     }
 
-    @Test
-    void rejectsExternalReturnPathBeforeStartingGoogleLogin() throws Exception {
-        var response = get("/oauth2/authorization/google?returnTo=https%3A%2F%2Fother.example.com");
+    @ParameterizedTest
+    @ValueSource(strings = {"returnTo=https%3A%2F%2Fother.example.com", "client=local"})
+    void sessionModeRejectsExternalReturnPathAndLocalClientBeforeGoogleLogin(String query) throws Exception {
+        var response = get("/oauth2/authorization/google?" + query);
         assertThat(response.statusCode()).isEqualTo(400);
         assertThat(body(response).path("code").asString()).isEqualTo("COMMON-001");
         assertThat(response.headers().firstValue("Location")).isEmpty();

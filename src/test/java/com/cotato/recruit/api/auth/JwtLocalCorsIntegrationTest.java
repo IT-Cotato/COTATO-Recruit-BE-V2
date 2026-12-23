@@ -73,8 +73,8 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
 
     @Test
     void localRequestsRequireCsrfAndBearerAndCanCompleteTheJwtFlow() throws Exception {
-        var callback = login(StubGoogleProvider.Fault.NONE);
-        assertThat(callback.headers().firstValue("Location")).contains(WEB + "/mypage");
+        var callback = completeLogin(start("client=local&returnTo=%2Fmypage"), StubGoogleProvider.Fault.NONE, "");
+        assertThat(callback.headers().firstValue("Location")).contains(LOCAL + "/mypage");
         var csrfResponse = sendLocal(HttpRequest.newBuilder(uri("/api/auth/csrf")));
         assertThat(csrfResponse.statusCode()).isEqualTo(200);
         assertAllowed(csrfResponse, LOCAL);

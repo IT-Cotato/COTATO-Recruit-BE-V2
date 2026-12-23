@@ -40,6 +40,7 @@ public class GoogleLoginHandler implements AuthenticationSuccessHandler, Authent
         var oauth = (OAuth2AuthenticationToken) authentication;
         // Google API를 사용하지 않으므로 공급자 토큰을 보관하지 않는다.
         authorizedClientService.removeAuthorizedClient(oauth.getAuthorizedClientRegistrationId(), oauth.getName());
+        String client = (String) request.getAttribute(GoogleAuthorizationRequestRepository.CLIENT);
         String returnTo = (String) request.getAttribute(GoogleAuthorizationRequestRepository.RETURN_TO);
         if (jwtLogin.isPresent()) {
             var login = jwtLogin.get();
@@ -50,16 +51,16 @@ public class GoogleLoginHandler implements AuthenticationSuccessHandler, Authent
                 ErrorCode error = exception.getErrorCode();
                 String code = error == ErrorCode.AUTH_ACCOUNT_BLOCKED || error == ErrorCode.AUTH_STORE_UNAVAILABLE
                         ? error.getCode() : "COMMON-005";
-                response.sendRedirect(redirectPolicy.failureUrl(code));
+                response.sendRedirect(redirectPolicy.failureUrl(client, code));
                 return;
             } catch (DataAccessException | TransactionException | JwtException exception) {
-                response.sendRedirect(redirectPolicy.failureUrl("COMMON-005"));
+                response.sendRedirect(redirectPolicy.failureUrl(client, "COMMON-005"));
                 return;
             }
         } else {
             saveSession(user.memberId(), request, response);
         }
-        response.sendRedirect(redirectPolicy.successUrl(returnTo));
+        response.sendRedirect(redirectPolicy.successUrl(client, returnTo));
     }
 
     private void saveSession(long memberId, HttpServletRequest request, HttpServletResponse response) {
@@ -83,6 +84,8 @@ public class GoogleLoginHandler implements AuthenticationSuccessHandler, Authent
             case "authentication_service_error" -> "COMMON-005";
             default -> "OAUTH-003";
         };
-        response.sendRedirect(redirectPolicy.failureUrl(publicCode));
+        String client = "OAUTH-002".equals(publicCode) ? null
+                : (String) request.getAttribute(GoogleAuthorizationRequestRepository.CLIENT);
+        response.sendRedirect(redirectPolicy.failureUrl(client, publicCode));
     }
 }

@@ -34,6 +34,9 @@ class JwtApiContractTest extends JwtHttpSupport {
         assertThat(member.path("paths").has(REFRESH)).isFalse();
         assertThat(member.path("paths").has(LOGOUT)).isFalse();
         for (var spec : List.of(auth, all)) {
+            var login = spec.path("paths").path("/oauth2/authorization/google").path("get");
+            assertThat(login.at("/parameters/1/schema/enum")).isEqualTo(json.readTree("[\"web\"]"));
+            assertThat(login.path("description").asString()).doesNotContain("client=local");
             assertThat(spec.at("/components/securitySchemes/refreshCookie/name").asString())
                     .isEqualTo("RECRUIT_REFRESH");
             assertThat(spec.path("paths").path("/login/oauth2/code/google").at("/get/description").asString())
@@ -57,6 +60,11 @@ class JwtApiContractTest extends JwtHttpSupport {
             assertThat(me.at("/responses/401/description").asString()).contains("AUTH-006", "AUTH-010");
             assertThat(me.at("/responses/503").isObject()).isTrue();
         }
+    }
+
+    @Test
+    void disabledLocalOriginRejectsLocalLoginBeforeRedirectingToGoogle() throws Exception {
+        error(get("/oauth2/authorization/google?client=local"), 400, "COMMON-001");
     }
 
     @Test
