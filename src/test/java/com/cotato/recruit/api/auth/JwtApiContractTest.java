@@ -11,7 +11,9 @@ import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 
+@TestPropertySource(properties = "LOCAL_FRONTEND_BASE_URL=")
 class JwtApiContractTest extends JwtHttpSupport {
 
     @DynamicPropertySource
@@ -63,11 +65,7 @@ class JwtApiContractTest extends JwtHttpSupport {
         for (String path : List.of(REFRESH, ME)) {
             String method = path.equals(ME) ? "GET" : "POST";
             String header = path.equals(ME) ? "Authorization" : "X-CSRF-TOKEN";
-            var request = HttpRequest.newBuilder(uri(path)).header("Origin", frontend)
-                    .header("Access-Control-Request-Method", method)
-                    .header("Access-Control-Request-Headers", header)
-                    .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
-            var result = client.send(request, HttpResponse.BodyHandlers.discarding());
+            var result = preflight(frontend, path, method, header);
             assertThat(result.statusCode()).isEqualTo(200);
             assertThat(result.headers().firstValue("Access-Control-Allow-Origin")).contains(frontend);
             assertThat(result.headers().firstValue("Access-Control-Allow-Credentials")).contains("true");
@@ -75,6 +73,7 @@ class JwtApiContractTest extends JwtHttpSupport {
                     .containsIgnoringCase(header);
         }
         assertThat(logoutPreflight("https://recruit.cotato.kr").statusCode()).isEqualTo(403);
+        assertThat(logoutPreflight("https://local-recruit.cotato.kr:3000").statusCode()).isEqualTo(403);
         assertThat(logoutPreflight("https://example.org").statusCode()).isEqualTo(403);
     }
 

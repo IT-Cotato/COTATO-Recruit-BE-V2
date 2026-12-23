@@ -16,7 +16,9 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.session.Session;
+import org.springframework.test.context.TestPropertySource;
 
+@TestPropertySource(properties = "LOCAL_FRONTEND_BASE_URL=https://local-recruit.cotato.kr:3000")
 class GoogleLoginIntegrationTest extends GoogleHttpSupport {
 
     @Test
@@ -38,9 +40,10 @@ class GoogleLoginIntegrationTest extends GoogleHttpSupport {
                 .containsIgnoringCase("X-CSRF-TOKEN");
     }
 
-    @Test
-    void untrustedOriginDoesNotReceiveCredentialedCorsAccess() throws Exception {
-        var response = logoutPreflight("https://recruit.cotato.kr.example.org");
+    @ParameterizedTest
+    @ValueSource(strings = {"https://recruit.cotato.kr.example.org", "https://local-recruit.cotato.kr:3000"})
+    void sessionModeDoesNotTrustOtherOriginsOrTheJwtLocalOrigin(String origin) throws Exception {
+        var response = logoutPreflight(origin);
         assertThat(response.statusCode()).isEqualTo(403);
         assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
     }
