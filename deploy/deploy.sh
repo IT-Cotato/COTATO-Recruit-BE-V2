@@ -45,7 +45,7 @@ compose() {
     docker compose --env-file "$ENV_FILE" "${files[@]}" "$@"
 }
 
-# 기존 앱을 내리기 전에 호스트 키 쌍, 앱 사용자 권한, 실제 Redis 인증을 차례로 확인한다.
+# 기존 앱을 내리기 전에 호스트 키 쌍, 앱 설정·권한, 실제 Redis 인증을 차례로 확인한다.
 check_jwt() {
   local image=$1 dir=$APP_DIR/jwt-keys purpose
   compose "$image" jwt config --quiet || return 1
@@ -67,6 +67,17 @@ check_jwt() {
     return 1
   fi
   compose "$image" jwt run --rm --no-deps -T --entrypoint sh app -ec '
+    : "${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}"
+    : "${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET is required}"
+    : "${PROD_DB_PASSWORD:?PROD_DB_PASSWORD is required}"
+    case "$GOOGLE_REDIRECT_URI" in
+      https://?*/login/oauth2/code/google) ;;
+      *) echo "Check HTTPS Google callback" >&2; exit 1 ;;
+    esac
+    case "$FRONTEND_BASE_URL" in
+      https://?*) ;;
+      *) echo "Check HTTPS frontend origin" >&2; exit 1 ;;
+    esac
     for key in "$JWT_ACCESS_PRIVATE_KEY_PATH" "$JWT_ACCESS_PUBLIC_KEY_PATH" \
                "$JWT_REFRESH_PRIVATE_KEY_PATH" "$JWT_REFRESH_PUBLIC_KEY_PATH"; do
       test -f "$key" && test -r "$key" && test ! -w "$key" || exit 1
