@@ -16,6 +16,7 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
 | `GOOGLE_CLIENT_SECRET` | 서버 전용 비밀 값 |
 | `GOOGLE_REDIRECT_URI` | Google에 등록한 백엔드 콜백 URL |
 | `FRONTEND_BASE_URL` | 프론트엔드 origin. 로컬 기본값은 `http://localhost:3000` |
+| `LOCAL_FRONTEND_BASE_URL` | 선택 사항. JWT 인증 API에 추가로 허용할 로컬 HTTPS 출처. 기본값은 비활성화 |
 
 운영 프로필에는 `GOOGLE_REDIRECT_URI`, `FRONTEND_BASE_URL`을 명시한다. 운영 콜백과 프론트엔드는 HTTPS를 사용한다.
 운영 compose도 위 변수를 앱 컨테이너에 전달한다. MySQL만 실행하는 경우에는 OAuth 값이 필요하지 않다.
@@ -58,9 +59,22 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
 4. Access는 메모리에만 보관하고 `GET /api/auth/me`에 `Authorization: Bearer <accessToken>`을 전송한다. Swagger에서는 인증 그룹에서 교체한 뒤 회원 그룹의 **Authorize → bearerAuth**에 Access 값만 입력한다.
 5. `POST /api/auth/logout`은 Refresh 쿠키와 CSRF 헤더로 호출한다. 정상 응답은 `data.loggedOut=true`이다. 서버가 두 쿠키를 만료시키며 프론트에서는 Access·CSRF와 회원 캐시를 지운다.
 
-다른 출처에서 쿠키를 주고받는 요청에는 `credentials: 'include'`를 지정한다. JWT 모드의 허용 출처는 `FRONTEND_BASE_URL`이며 프론트와 API는 같은 사이트에 둔다.
+다른 출처에서 쿠키를 주고받는 요청에는 `credentials: 'include'`를 지정한다. JWT 모드는 기본적으로 `FRONTEND_BASE_URL`만 허용하며 프론트와 API는 같은 사이트에 둔다.
 로컬 쿠키는 `RECRUIT_REFRESH`와 `RECRUIT_CSRF`이다. 운영에서는 두 이름에 `__Host-` 접두어가 붙고 Secure를 설정한다.
 두 쿠키 모두 HttpOnly, SameSite=Lax, Path=/이며 Domain을 설정하지 않는다. Refresh 쿠키의 수명은 최초 만료 시각까지 남은 시간이다.
+
+### JWT 인증 API의 로컬 HTTPS 출처
+
+백엔드에서 `LOCAL_FRONTEND_BASE_URL=https://local-recruit.cotato.kr:3000`을 지정하면 아래 네 경로에만 해당 출처를 추가로 허용한다. 생략하거나 비우면 비활성화된다. 다른 주소를 입력하면 설정 검증에 실패한다. 운영 Compose에서 `.env` 변경을 반영하려면 앱 컨테이너를 재생성한다.
+
+| 요청 | 로컬 CORS 사전 요청에서 허용하는 헤더 |
+| --- | --- |
+| `GET /api/auth/csrf` | `Content-Type` |
+| `GET /api/auth/me` | `Authorization`, `Content-Type` |
+| `POST /api/auth/refresh`, `POST /api/auth/logout` | `X-CSRF-TOKEN`, `Content-Type` |
+
+로그인 복귀 주소는 계속 `FRONTEND_BASE_URL`을 따른다. 세션 모드의 CORS 정책과 Google 콜백 주소도 그대로 유지된다.
+같은 브라우저 프로필에서 두 프론트가 같은 API의 Refresh 쿠키를 공유한다. 운영 API에 연결하는 경우 개발 전용 프로필과 테스트 계정을 사용하고, 연동이 끝나면 추가 출처 설정을 제거한다.
 
 ### 오류 처리
 
@@ -156,7 +170,7 @@ OpenAPI JSON은 같은 서버의 `/v3/api-docs`(전체), `/v3/api-docs/auth`(인
 3. 인증 문서에서 `GET /api/auth/csrf`를 실행한 뒤 `data.token`을 로그아웃 요청의 `X-CSRF-TOKEN` 헤더에 넣는다.
 4. `POST /api/auth/logout` 성공 후 회원 정보가 401로 바뀌는지 확인한다.
 
-로그인 후 복귀할 출처는 `FRONTEND_BASE_URL` 한 곳이다. CORS는 이 출처와 팀의 로컬·운영 프론트 주소를 허용한다.
+로그인 후 복귀할 출처는 `FRONTEND_BASE_URL` 한 곳이다. 기본 세션 모드의 CORS는 이 출처와 팀의 로컬·운영 프론트 주소를 허용한다.
 브라우저의 SameSite=Lax 정책은 CORS와 별도다. 세션을 확인할 때는 로컬끼리 또는 같은 사이트의 HTTPS 도메인끼리 연결한다.
 
 ## 기본 세션 모드의 프론트엔드 연동
