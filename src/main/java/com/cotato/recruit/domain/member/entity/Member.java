@@ -50,6 +50,9 @@ public class Member extends BaseEntity {
     @Column(nullable = false)
     private Long version;
 
+    @Column(name = "role_version", nullable = false)
+    private long roleVersion;
+
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 }
