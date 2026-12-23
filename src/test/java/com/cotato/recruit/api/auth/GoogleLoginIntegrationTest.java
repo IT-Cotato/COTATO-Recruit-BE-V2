@@ -229,12 +229,19 @@ class GoogleLoginIntegrationTest extends GoogleHttpSupport {
     }
 
     @Test
-    void unimplementedAdminApisRemainClosed() throws Exception {
+    void sessionMemberListUsesCurrentPermissionsAndOtherAdminRoutesRemainClosed() throws Exception {
         login(StubGoogleProvider.Fault.NONE);
         var response = get("/api/admin/members");
         assertThat(response.statusCode()).isEqualTo(403);
         assertThat(body(response).path("code").asString()).isEqualTo("AUTH-002");
         assertThat(response.headers().firstValue("Location")).isEmpty();
+        jdbc.update("UPDATE members SET role='ADMIN'");
+        assertThat(get("/api/admin/members").statusCode()).isEqualTo(200);
+        assertThat(get("/api/admin/members/1").statusCode()).isEqualTo(403);
+        jdbc.update("UPDATE members SET role='MEMBER'");
+        assertThat(get("/api/admin/members").statusCode()).isEqualTo(403);
+        jdbc.update("UPDATE members SET role='MASTER', status='BLOCKED'");
+        assertThat(body(get("/api/admin/members")).path("code").asString()).isEqualTo("AUTH-004");
     }
 
     private String sessionId() {

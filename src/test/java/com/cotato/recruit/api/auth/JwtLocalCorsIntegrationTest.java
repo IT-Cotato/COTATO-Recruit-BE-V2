@@ -24,6 +24,7 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
     @CsvSource({
             "/api/auth/csrf, GET, Content-Type",
             "/api/auth/me, GET, Authorization",
+            "/api/admin/members, GET, Authorization",
             "/api/auth/refresh, POST, X-CSRF-TOKEN",
             "/api/auth/logout, POST, X-CSRF-TOKEN"
     })
@@ -52,7 +53,9 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
             "/api/auth/logout, POST, X-Unapproved",
             "/api/auth/csrf, GET, Authorization",
             "/api/auth/me/extra, GET, Authorization",
-            "/api/admin/members, GET, Authorization",
+            "/api/admin/members, POST, Authorization",
+            "/api/admin/members, GET, X-Unapproved",
+            "/api/admin/members/1, GET, Authorization",
             "/oauth2/authorization/google, GET, Content-Type"
     })
     void rejectsUnapprovedRoutesMethodsAndHeaders(String path, String method, String header) throws Exception {
