@@ -63,6 +63,23 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
     }
 
     @Test
+    void localMemberListStillRequiresAnOperatorEvenWithAnAllowedOrigin() throws Exception {
+        login(StubGoogleProvider.Fault.NONE);
+        String access = exchange(csrf());
+        var request = HttpRequest.newBuilder(uri("/api/admin/members?role=ADMIN"))
+                .header("Authorization", "Bearer " + access);
+        var denied = sendLocal(request);
+        assertAllowed(denied, LOCAL);
+        error(denied, 403, "AUTH-002");
+        jdbc.update("UPDATE members SET role='ADMIN'");
+        var allowed = sendLocal(HttpRequest.newBuilder(uri("/api/admin/members?role=ADMIN"))
+                .header("Authorization", "Bearer " + access));
+        assertAllowed(allowed, LOCAL);
+        assertThat(allowed.statusCode()).isEqualTo(200);
+        assertThat(body(allowed).at("/data/summary/adminCount").asInt()).isOne();
+    }
+
+    @Test
     void productionOriginKeepsItsOwnPolicyAndLocalCannotReadOtherRoutes() throws Exception {
         var web = preflight(WEB, ME, "GET", "Authorization");
         assertThat(web.statusCode()).isEqualTo(200);
