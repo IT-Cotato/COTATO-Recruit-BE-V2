@@ -40,7 +40,8 @@ class LoginRedirectPolicyTest {
     @ParameterizedTest
     @ValueSource(strings = {"/", "/mypage", "/admin/members", "/recruitments/8/apply?part=backend"})
     void acceptsOnlyFrontendRoutes(String returnTo) {
-        assertThat(policy.successUrl(returnTo)).isEqualTo("http://localhost:3000" + returnTo);
+        assertThat(policy.successUrl("web", returnTo)).isEqualTo(WEB + returnTo);
+        assertThat(policy.successUrl("local", returnTo)).isEqualTo(LOCAL + returnTo);
     }
 
     @ParameterizedTest
@@ -53,6 +54,12 @@ class LoginRedirectPolicyTest {
 
     @Test
     void absentReturnPathDefaultsToHome() {
-        assertThat(policy.successUrl(null)).isEqualTo("http://localhost:3000/");
+        assertThat(policy.successUrl(null, null)).isEqualTo("http://localhost:3000/");
+    }
+
+    @Test
+    void onlyExplicitLocalClientSelectsTheConfiguredOriginOnFailure() {
+        assertThat(policy.failureUrl("local", "OAUTH-001")).isEqualTo(LOCAL + "/login?authError=OAUTH-001");
+        assertThat(policy.failureUrl(null, "OAUTH-002")).isEqualTo(WEB + "/login?authError=OAUTH-002");
     }
 }

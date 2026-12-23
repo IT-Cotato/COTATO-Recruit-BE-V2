@@ -43,11 +43,15 @@ public class LoginRedirectPolicy {
         return uri.toASCIIString();
     }
 
-    public String successUrl(String returnTo) {
-        return frontendOrigin + validateReturnTo(returnTo);
+    public String successUrl(String client, String returnTo) {
+        return origin(client) + validateReturnTo(returnTo);
     }
 
-    public String failureUrl(String errorCode) {
-        return frontendOrigin + "/login?authError=" + errorCode;
+    public String failureUrl(String client, String errorCode) {
+        return origin(client) + "/login?authError=" + errorCode;
+    }
+
+    private String origin(String client) {
+        return "local".equals(client) && localOrigin != null ? localOrigin : frontendOrigin;
     }
 }
