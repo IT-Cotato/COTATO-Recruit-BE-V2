@@ -65,7 +65,9 @@ class GoogleJwtLoginIntegrationTest extends JwtHttpSupport {
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
         var data = body(response).path("data");
-        assertThat(data.propertyNames()).containsExactlyInAnyOrder("accessToken", "tokenType", "expiresIn");
+        assertThat(data.propertyNames()).containsExactlyInAnyOrder("accessToken", "tokenType", "expiresIn", "member");
+        assertThat(data.path("member").propertyNames()).containsExactlyInAnyOrder(
+                "memberId", "displayName", "email", "role", "status", "version", "createdAt");
         assertThat(data.path("tokenType").asString()).isEqualTo("Bearer");
         assertThat(data.path("expiresIn").asLong()).isEqualTo(900);
         String access = data.path("accessToken").asString();
@@ -73,7 +75,9 @@ class GoogleJwtLoginIntegrationTest extends JwtHttpSupport {
         assertThat(second.getValue().equals(first.getValue())).isFalse();
         assertThat(response.body().contains(second.getValue())).isFalse();
         assertThat(second.getMaxAge()).isLessThanOrEqualTo(first.getMaxAge());
-        assertThat(body(me(access)).at("/data/role").asString()).isEqualTo("MEMBER");
+        var info = body(me(access)).path("data");
+        assertThat(info.path("role").asString()).isEqualTo("MEMBER");
+        assertThat(data.path("member").equals(info)).isTrue();
         int afterMe = sessionCount();
         assertThat(members.count()).isOne();
 
@@ -151,6 +155,9 @@ class GoogleJwtLoginIntegrationTest extends JwtHttpSupport {
         String access = exchange(csrf);
         jdbc.update("UPDATE members SET role='ADMIN', version=version+1");
         assertThat(body(me(access)).at("/data/role").asString()).isEqualTo("ADMIN");
+        var refreshed = body(post(REFRESH, csrf)).path("data");
+        assertThat(refreshed.at("/member/role").asString()).isEqualTo("ADMIN");
+        access = refreshed.path("accessToken").asString();
         jdbc.update("UPDATE members SET role='MEMBER', version=version+1");
         assertThat(body(me(access)).at("/data/role").asString()).isEqualTo("MEMBER");
         jdbc.update("UPDATE members SET status='BLOCKED', version=version+1");

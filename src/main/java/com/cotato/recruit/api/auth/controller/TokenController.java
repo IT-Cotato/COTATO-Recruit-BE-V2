@@ -31,6 +31,7 @@ public class TokenController {
             description = """
                     Google 로그인 복귀·새로고침 또는 AUTH-006 발생 시 한 번 호출한다.
                     브라우저가 Refresh 쿠키를 보내고 새 쿠키를 저장한다. 응답의 Access는 메모리에 보관한다.
+                    data.member는 재발급 시 조회한 내 정보이다. 로그인 직후 별도 /me 요청은 생략할 수 있다.
                     동일 Refresh의 중복 사용은 해당 로그인을 종료한다. 타임아웃 시 자동 재전송하지 않는다.
                     """)
     @PostMapping("/refresh")
@@ -39,7 +40,7 @@ public class TokenController {
         try {
             var pair = tokens.refresh(cookies.readRefresh(request));
             cookies.writeRefresh(response, pair.refreshToken());
-            return ResponseUtils.ok(AccessTokenResponse.from(pair.accessToken()));
+            return ResponseUtils.ok(AccessTokenResponse.from(pair.accessToken(), pair.member()));
         } catch (RecruitException exception) {
             clearInvalidCookie(response, exception);
             throw exception;

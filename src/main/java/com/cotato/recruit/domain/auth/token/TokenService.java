@@ -34,11 +34,11 @@ public final class TokenService {
         }
 
         LoginGrant grant = LoginGrant.from(next);
-        members.currentMember(grant.memberId());
+        Member member = members.currentMember(grant.memberId());
         // 서명이 실패해도 기존 토큰을 잃지 않도록 두 후보를 모두 만든 뒤 교체한다.
         Jwt access = jwt.issueAccessToken(grant.memberId(), grant.sid());
         grants.rotate(grant, LoginGrant.hash(refreshToken));
-        return new TokenPair(access, next);
+        return new TokenPair(access, next, member);
     }
 
     public Member authenticate(String accessToken) {
@@ -67,7 +67,7 @@ public final class TokenService {
         grants.revoke(UUID.fromString(refresh.getClaimAsString("sid")), Long.parseLong(refresh.getSubject()));
     }
 
-    public record TokenPair(Jwt accessToken, Jwt refreshToken) {
+    public record TokenPair(Jwt accessToken, Jwt refreshToken, Member member) {
         @Override
         public String toString() {
             return "TokenPair[REDACTED]";
