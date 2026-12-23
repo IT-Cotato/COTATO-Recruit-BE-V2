@@ -53,7 +53,7 @@ class GoogleAuthorizationRequestRepositoryTest {
 
     private GoogleAuthorizationRequestRepository repositoryAt(Instant now) {
         var properties = new AuthProperties(URI.create("http://localhost:3000"), null, Duration.ofMinutes(5));
-        return new GoogleAuthorizationRequestRepository(properties, new LoginRedirectPolicy(properties),
+        return new GoogleAuthorizationRequestRepository(properties, new LoginRedirectPolicy(properties, true),
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 

@@ -1,17 +1,29 @@
 package com.cotato.recruit.domain.auth;
 
 import java.net.URI;
+import java.util.List;
 import java.util.Set;
-import org.springframework.stereotype.Component;
 
-@Component
 public class LoginRedirectPolicy {
 
     private static final Set<String> RETURN_PREFIXES = Set.of("/recruitments", "/mypage", "/admin");
     private final String frontendOrigin;
+    private final String localOrigin;
 
-    public LoginRedirectPolicy(AuthProperties properties) {
+    public LoginRedirectPolicy(AuthProperties properties, boolean jwtEnabled) {
         frontendOrigin = properties.frontendBaseUrl().toString().replaceFirst("/$", "");
+        localOrigin = jwtEnabled && properties.localFrontendBaseUrl() != null
+                ? properties.localFrontendBaseUrl().toString() : null;
+    }
+
+    public List<String> allowedClients() {
+        return localOrigin == null ? List.of("web") : List.of("web", "local");
+    }
+
+    public String validateClient(String value) {
+        if (value == null) return "web";
+        if (!allowedClients().contains(value)) throw new IllegalArgumentException("Invalid login client");
+        return value;
     }
 
     public String validateReturnTo(String value) {

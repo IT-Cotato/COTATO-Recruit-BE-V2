@@ -11,8 +11,31 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class LoginRedirectPolicyTest {
 
-    private final LoginRedirectPolicy policy = new LoginRedirectPolicy(
-            new AuthProperties(URI.create("http://localhost:3000"), null, Duration.ofMinutes(5)));
+    private static final URI WEB = URI.create("http://localhost:3000");
+    private static final URI LOCAL = URI.create("https://local-recruit.cotato.kr:3000");
+    private static final AuthProperties CONFIGURED = new AuthProperties(WEB, LOCAL, Duration.ofMinutes(5));
+    private final LoginRedirectPolicy policy = new LoginRedirectPolicy(CONFIGURED, true);
+
+    @Test
+    void defaultsToWebAndAllowsConfiguredLocalClientInJwtMode() {
+        assertThat(policy.validateClient(null)).isEqualTo("web");
+        assertThat(policy.validateClient("web")).isEqualTo("web");
+        assertThat(policy.validateClient("local")).isEqualTo("local");
+    }
+
+    @Test
+    void rejectsLocalWithoutJwtOrApprovedOrigin() {
+        var session = new LoginRedirectPolicy(CONFIGURED, false);
+        var unconfigured = new LoginRedirectPolicy(new AuthProperties(WEB, null, Duration.ofMinutes(5)), true);
+        assertThatThrownBy(() -> session.validateClient("local")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> unconfigured.validateClient("local")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "LOCAL", " local", "web,local", "https://local-recruit.cotato.kr:3000", "//example.com"})
+    void rejectsUnknownClientsEvenWhenLocalIsEnabled(String client) {
+        assertThatThrownBy(() -> policy.validateClient(client)).isInstanceOf(IllegalArgumentException.class);
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"/", "/mypage", "/admin/members", "/recruitments/8/apply?part=backend"})

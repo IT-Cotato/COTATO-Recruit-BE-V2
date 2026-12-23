@@ -32,7 +32,7 @@ class AuthPropertiesTest {
         context.withPropertyValues("LOCAL_FRONTEND_BASE_URL=" + local).run(app -> {
             var properties = app.getBean(AuthProperties.class);
             assertThat(properties.localFrontendBaseUrl()).isEqualTo(URI.create(local));
-            assertThat(new LoginRedirectPolicy(properties).successUrl("/")).isEqualTo("https://recruit.cotato.kr/");
+            assertThat(new LoginRedirectPolicy(properties, true).successUrl("/")).isEqualTo("https://recruit.cotato.kr/");
         });
     }
 

@@ -10,7 +10,7 @@ import java.io.IOException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** OAuth 리다이렉트 필터가 실행되기 전에 복귀 경로 오류를 JSON 400으로 응답한다. */
+/** Google로 이동하기 전에 복귀 환경과 경로가 모호하거나 유효하지 않으면 JSON 400으로 응답한다. */
 @RequiredArgsConstructor
 public class GoogleLoginStartFilter extends OncePerRequestFilter {
 
@@ -27,11 +27,19 @@ public class GoogleLoginStartFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
         try {
-            redirectPolicy.validateReturnTo(request.getParameter("returnTo"));
+            redirectPolicy.validateClient(singleParameter(request, "client"));
+            redirectPolicy.validateReturnTo(singleParameter(request, "returnTo"));
         } catch (IllegalArgumentException exception) {
             apiSecurityHandler.writeError(request, response, ErrorCode.COMMON_BAD_REQUEST);
             return;
         }
         filterChain.doFilter(request, response);
+    }
+
+    private String singleParameter(HttpServletRequest request, String name) {
+        String[] values = request.getParameterValues(name);
+        if (values == null) return null;
+        if (values.length != 1) throw new IllegalArgumentException("Duplicate login parameter");
+        return values[0];
     }
 }
