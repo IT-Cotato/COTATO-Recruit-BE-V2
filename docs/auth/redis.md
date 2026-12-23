@@ -1,6 +1,6 @@
 # 인증용 Redis 실행 가이드
 
-현재 [Google 로그인](google-login.md)과 로그아웃은 MySQL의 Spring Session JDBC를 사용한다.
+기본 모드의 [Google 로그인](google-login.md)과 로그아웃은 MySQL의 Spring Session JDBC를 사용한다.
 `redis`와 `jwt` 프로필을 함께 켜면 [토큰 관리 서비스](token-rotation.md)가 Redis에 로그인 상태를 저장하며 [JWT HTTP 계약](google-login.md#jwt-인증-연동)이 적용된다. 기존 회원·세션 테이블은 그대로 사용한다.
 
 ## 활성화 방식
@@ -10,7 +10,8 @@
 | 기존 환경 | 필요 없음 | `local` 또는 `prod` | Redis 연결을 생성하거나 점검하지 않는다. |
 | 로컬 개발 | 로컬 Compose | `local,redis` | Redis 연결을 포함한다. |
 | 로컬 JWT 인증 | 로컬 Compose | `local,jwt,redis` | Redis 연결과 [서명 키](jwt.md)가 필요하다. |
-| 운영 활성화 시 | 운영 Compose의 `redis` 서비스 | `prod`에 `redis` 추가 | Redis 연결을 포함한다. |
+| 운영 연결 점검 | 운영 Compose의 `redis` 서비스 | `prod,redis` | Redis 연결을 포함한다. |
+| 운영 JWT 인증 | 운영 Compose + JWT 재정의 파일 | `prod,jwt,redis` | Redis와 서명 키를 검사하고 JWT 쿠키 발급을 확인한다. |
 
 Compose 프로필은 실행할 컨테이너를 선택하고 Spring 프로필은 앱의 Redis 연결을 켠다.
 앱이 `redis` 프로필을 사용하면 연결·명령 제한 시간은 각각 2초이며 Redis 장애가
@@ -43,6 +44,8 @@ Testcontainers가 독립된 MySQL과 Redis를 만들고 임시 인증값을 사�
 
 ## 운영 적용 순서
 
+운영 JWT 활성화와 복귀에는 [전환 전용 절차](production-jwt.md)를 사용한다. 아래 순서는 전환 전에 세션 인증을 유지하며 Redis 연결만 점검할 때 사용한다.
+
 1. VM의 Compose 파일을 저장소 버전과 대조하고 백업한다. 자동 배포는 앱 이미지를 교체하며 Compose 파일과 환경변수는 별도로 반영해야 한다.
 2. 운영용 `REDIS_PASSWORD`를 서버 환경 파일에 등록한다. 앱의 `SPRING_PROFILES_INCLUDE`는 아직 비워 둔다.
    환경 파일 접근 권한을 제한하고 비밀번호가 출력되는 전체 `docker compose config` 결과를 공유하지 않는다.
@@ -68,4 +71,4 @@ docker compose -f docker-compose.prod.yml --profile redis ps redis
   Redis가 활성화된 상태에서 연결이 끊기면 `/actuator/health`는 HTTP 503과 `DOWN`을 반환한다.
   연결 복구 후 앱 재시작 없이 HTTP 200과 `UP`으로 돌아오는지 확인한다.
 - 현재 JDBC 세션 단계에서는 앱의 `SPRING_PROFILES_INCLUDE`에서 `redis`를 제거하고 앱을 재생성하면 이전 구성으로 복귀할 수 있다.
-  토큰 저장소 전환 후에는 이 절차를 그대로 적용하지 않는다.
+  JWT 전환 이후에는 `deploy.sh session`으로 명시적으로 복귀한다.

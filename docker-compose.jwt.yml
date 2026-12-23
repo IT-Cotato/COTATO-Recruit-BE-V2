@@ -1,0 +1,39 @@
+# deploy.sh가 JWT 모드에서만 docker-compose.prod.yml 위에 적용한다.
+x-jwt-key: &jwt-key
+  type: bind
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  app:
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,jwt,redis
+      SPRING_PROFILES_INCLUDE: ""
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?JWT mode requires REDIS_PASSWORD}
+      JWT_ACCESS_PRIVATE_KEY_PATH: /run/recruit/access.pem
+      JWT_ACCESS_PUBLIC_KEY_PATH: /run/recruit/access-public.pem
+      JWT_REFRESH_PRIVATE_KEY_PATH: /run/recruit/refresh.pem
+      JWT_REFRESH_PUBLIC_KEY_PATH: /run/recruit/refresh-public.pem
+    # 기존 이미지의 비루트 app 사용자에게 키 파일을 읽을 그룹만 추가한다.
+    group_add:
+      - "${JWT_KEY_GID:-10001}"
+    volumes:
+      - <<: *jwt-key
+        source: ./jwt-keys/access.pem
+        target: /run/recruit/access.pem
+      - <<: *jwt-key
+        source: ./jwt-keys/access-public.pem
+        target: /run/recruit/access-public.pem
+      - <<: *jwt-key
+        source: ./jwt-keys/refresh.pem
+        target: /run/recruit/refresh.pem
+      - <<: *jwt-key
+        source: ./jwt-keys/refresh-public.pem
+        target: /run/recruit/refresh-public.pem
+
+  redis:
+    profiles: !reset []
