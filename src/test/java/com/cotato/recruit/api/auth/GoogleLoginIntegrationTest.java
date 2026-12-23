@@ -55,6 +55,10 @@ class GoogleLoginIntegrationTest extends GoogleHttpSupport {
         assertThat(ui.body()).contains("swagger-ui");
         var settings = body(get("/v3/api-docs/swagger-config"));
         assertThat(settings.path("urls").toString()).contains("/v3/api-docs/auth", "/v3/api-docs/members");
+        assertThat(settings.path("urls").toString()).contains("/v3/api-docs/admin-members");
+        var admin = body(get("/v3/api-docs/admin-members")).path("paths").path("/api/admin/members").path("get");
+        assertThat(admin.at("/security/0/sessionCookie").isArray()).isTrue();
+        assertThat(admin.path("responses").has("503")).isFalse();
 
         var auth = body(get("/v3/api-docs/auth"));
         var paths = auth.path("paths");

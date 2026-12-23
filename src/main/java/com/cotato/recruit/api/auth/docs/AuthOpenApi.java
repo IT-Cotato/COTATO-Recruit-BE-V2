@@ -35,6 +35,7 @@ public class AuthOpenApi implements OpenApiCustomizer {
     private static final String LOGOUT = "/api/auth/logout";
     private static final String REFRESH = "/api/auth/refresh";
     private static final String ME = "/api/auth/me";
+    private static final String ADMIN_MEMBERS = "/api/admin/members";
     private final LoginRedirectPolicy redirectPolicy;
 
     @Override
@@ -52,12 +53,18 @@ public class AuthOpenApi implements OpenApiCustomizer {
     }
 
     public void customiseMember(OpenAPI api) {
-        if (!usesBearer(api) || !api.getPaths().containsKey(ME)) return;
-        var me = api.getPaths().get(ME).getGet();
-        me.setSecurity(List.of(new SecurityRequirement().addList("bearerAuth")));
-        me.setDescription("Bearer Access Token으로 현재 로그인과 회원 상태를 확인한다. AUTH-006일 때만 한 번 재발급한다.");
-        me.getResponses().get("401").setDescription("AUTH-001 로그인 필요, AUTH-006 만료, AUTH-007 무효, AUTH-010 종료");
-        me.getResponses().addApiResponse("503", error(api, ErrorCode.AUTH_STORE_UNAVAILABLE, "GET", ME));
+        if (!usesBearer(api)) return;
+        for (String path : List.of(ME, ADMIN_MEMBERS)) {
+            if (!api.getPaths().containsKey(path)) continue;
+            var operation = api.getPaths().get(path).getGet();
+            operation.setSecurity(List.of(new SecurityRequirement().addList("bearerAuth")));
+            if (ME.equals(path)) {
+                operation.setDescription("Bearer Access Token으로 현재 로그인과 회원 상태를 확인한다. AUTH-006일 때만 한 번 재발급한다.");
+            }
+            operation.getResponses().get("401")
+                    .setDescription("AUTH-001 로그인 필요, AUTH-006 만료, AUTH-007 무효, AUTH-010 종료");
+            operation.getResponses().addApiResponse("503", error(api, ErrorCode.AUTH_STORE_UNAVAILABLE, "GET", path));
+        }
     }
 
     private boolean usesBearer(OpenAPI api) {
