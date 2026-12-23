@@ -1,7 +1,7 @@
 # Google 단일 로그인
 
 Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `jwt`와 `redis`를 함께 활성화하면 [JWT 인증 연동](#jwt-인증-연동)을 사용한다. 기본 환경은 기존 Spring Session JDBC 인증을 유지한다.
-신규 회원은 `MEMBER`로 가입한다. [최초 마스터 지정과 이력 확인](master-bootstrap.md)은 별도 운영 명령으로 수행한다. 회원 목록·운영진 권한 변경·이력 조회 API는 후속 범위이다.
+신규 회원은 `MEMBER`로 가입한다. [최초 마스터 지정과 이력 확인](master-bootstrap.md)은 별도 운영 명령으로 수행한다. [운영진 회원 목록](#운영진-회원-목록)에서 검색과 집계를 제공한다. 권한 변경·이력 조회 API는 후속 범위이다.
 
 ## 실행 준비
 
@@ -67,15 +67,35 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
 
 ### JWT 인증 API의 로컬 HTTPS 출처
 
-백엔드에서 `LOCAL_FRONTEND_BASE_URL=https://local-recruit.cotato.kr:3000`을 지정하면 아래 네 경로에만 해당 출처를 추가로 허용한다. 생략하거나 비우면 비활성화된다. 다른 주소를 입력하면 설정 검증에 실패한다. 운영 Compose에서 `.env` 변경을 반영하려면 앱 컨테이너를 재생성한다.
+백엔드에서 `LOCAL_FRONTEND_BASE_URL=https://local-recruit.cotato.kr:3000`을 지정하면 아래 다섯 경로에만 해당 출처를 추가로 허용한다. 생략하거나 비우면 비활성화된다. 다른 주소를 입력하면 설정 검증에 실패한다. 운영 Compose에서 `.env` 변경을 반영하려면 앱 컨테이너를 재생성한다.
 
 | 요청 | 로컬 CORS 사전 요청에서 허용하는 헤더 |
 | --- | --- |
 | `GET /api/auth/csrf` | `Content-Type` |
-| `GET /api/auth/me` | `Authorization`, `Content-Type` |
+| `GET /api/auth/me`, `GET /api/admin/members` | `Authorization`, `Content-Type` |
 | `POST /api/auth/refresh`, `POST /api/auth/logout` | `X-CSRF-TOKEN`, `Content-Type` |
 
 같은 브라우저 프로필에서 두 프론트가 같은 API의 Refresh 쿠키를 공유한다. 운영 API에 연결하는 경우 개발 전용 프로필과 테스트 계정을 사용하고, 연동이 끝나면 추가 출처 설정을 제거한다.
+
+### 운영진 회원 목록
+
+Swagger의 **관리자 · 회원** 그룹(`/v3/api-docs/admin-members`)에서 `GET /api/admin/members`를 확인한다.
+JWT 모드에서는 `Authorization: Bearer {accessToken}`을 보내고 세션 모드에서는 로그인 쿠키를 사용한다.
+활성 `ADMIN`과 `MASTER`만 접근할 수 있다. 비로그인은 401, 일반 회원과 차단된 계정은 403이다.
+
+| 쿼리 | 기본값 | 동작 |
+| --- | --- | --- |
+| `role` | `ALL` | `ADMIN`은 운영진과 마스터, `MEMBER`는 일반 회원을 조회한다. |
+| `keyword` | 빈 문자열 | 앞뒤 공백 제거 후 이름 또는 이메일에서 대소문자를 구분하지 않고 부분 검색한다. 최대 320자이며 `%`, `_`도 문자로 취급한다. |
+| `page` | `0` | 0부터 시작한다. 가입일이 최신인 순서이며 동률이면 회원 ID가 큰 순서다. |
+| `size` | `20` | 1~100명. `page × size`는 2,147,483,647 이하여야 한다. |
+
+예를 들어 `GET /api/admin/members?role=ADMIN&keyword=team&page=0&size=20`은 이름 또는 이메일에 `team`이 있는 운영진과 마스터를 조회한다.
+
+- `data.summary`의 `totalCount`, `adminCount`, `memberCount`는 차단 계정도 포함한 전체 회원 기준이며 검색 결과와 독립적이다.
+- `data.content`의 각 항목은 `memberId`(문자열), `displayName`(없으면 null), `email`, `createdAt`(UTC), `role`(실제 권한)을 제공한다.
+- `data.totalElements`, `data.totalPages`는 필터와 검색을 적용한 수치다. 결과가 없거나 마지막 페이지를 넘으면 200과 빈 목록을 반환한다.
+- 잘못된 필터·검색 길이·페이지 입력은 400(`COMMON-001`)이다. 조회는 권한이나 권한 이력을 변경하지 않는다.
 
 ### Google 로그인 후 복귀 환경 선택
 

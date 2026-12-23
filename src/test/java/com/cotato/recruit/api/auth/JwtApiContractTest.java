@@ -65,6 +65,26 @@ class JwtApiContractTest extends JwtHttpSupport {
     }
 
     @Test
+    void adminMemberListHasItsOwnBearerDocumentAndIsIncludedInTheCompleteSpec() throws Exception {
+        String path = "/api/admin/members";
+        var admin = body(get("/v3/api-docs/admin-members"));
+        assertThat(admin.path("paths").propertyNames()).containsExactly(path);
+        assertThat(body(get("/v3/api-docs/auth")).path("paths").has(path)).isFalse();
+        assertThat(body(get("/v3/api-docs/members")).path("paths").has(path)).isFalse();
+        for (var spec : List.of(admin, body(get("/v3/api-docs")))) {
+            var op = spec.path("paths").path(path).path("get");
+            assertThat(op.at("/security/0/bearerAuth").isArray()).isTrue();
+            assertThat(op.path("responses").propertyNames()).contains("200", "400", "401", "403", "503");
+            assertThat(op.path("parameters").values()).extracting(p -> p.path("name").asString())
+                    .containsExactlyInAnyOrder("role", "keyword", "page", "size");
+            assertThat(successFields(spec, path, "get")).containsExactlyInAnyOrder(
+                    "summary", "content", "page", "size", "totalElements", "totalPages");
+            assertThat(spec.at("/components/schemas/AdminMemberListItem/properties").propertyNames())
+                    .containsExactlyInAnyOrder("memberId", "displayName", "email", "createdAt", "role");
+        }
+    }
+
+    @Test
     void disabledLocalOriginRejectsLocalLoginBeforeRedirectingToGoogle() throws Exception {
         error(get("/oauth2/authorization/google?client=local"), 400, "COMMON-001");
     }
@@ -84,6 +104,8 @@ class JwtApiContractTest extends JwtHttpSupport {
         }
         assertThat(logoutPreflight("https://recruit.cotato.kr").statusCode()).isEqualTo(403);
         assertThat(logoutPreflight("https://local-recruit.cotato.kr:3000").statusCode()).isEqualTo(403);
+        assertThat(preflight("https://local-recruit.cotato.kr:3000", "/api/admin/members", "GET", "Authorization")
+                .statusCode()).isEqualTo(403);
         assertThat(logoutPreflight("https://example.org").statusCode()).isEqualTo(403);
     }
 

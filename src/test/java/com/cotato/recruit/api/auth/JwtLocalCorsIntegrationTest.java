@@ -24,6 +24,7 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
     @CsvSource({
             "/api/auth/csrf, GET, Content-Type",
             "/api/auth/me, GET, Authorization",
+            "/api/admin/members, GET, Authorization",
             "/api/auth/refresh, POST, X-CSRF-TOKEN",
             "/api/auth/logout, POST, X-CSRF-TOKEN"
     })
@@ -52,11 +53,30 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
             "/api/auth/logout, POST, X-Unapproved",
             "/api/auth/csrf, GET, Authorization",
             "/api/auth/me/extra, GET, Authorization",
-            "/api/admin/members, GET, Authorization",
+            "/api/admin/members, POST, Authorization",
+            "/api/admin/members, GET, X-Unapproved",
+            "/api/admin/members/1, GET, Authorization",
             "/oauth2/authorization/google, GET, Content-Type"
     })
     void rejectsUnapprovedRoutesMethodsAndHeaders(String path, String method, String header) throws Exception {
         assertDenied(preflight(LOCAL, path, method, header));
+    }
+
+    @Test
+    void localMemberListStillRequiresAnOperatorEvenWithAnAllowedOrigin() throws Exception {
+        login(StubGoogleProvider.Fault.NONE);
+        String access = exchange(csrf());
+        var request = HttpRequest.newBuilder(uri("/api/admin/members?role=ADMIN"))
+                .header("Authorization", "Bearer " + access);
+        var denied = sendLocal(request);
+        assertAllowed(denied, LOCAL);
+        error(denied, 403, "AUTH-002");
+        jdbc.update("UPDATE members SET role='ADMIN'");
+        var allowed = sendLocal(HttpRequest.newBuilder(uri("/api/admin/members?role=ADMIN"))
+                .header("Authorization", "Bearer " + access));
+        assertAllowed(allowed, LOCAL);
+        assertThat(allowed.statusCode()).isEqualTo(200);
+        assertThat(body(allowed).at("/data/summary/adminCount").asInt()).isOne();
     }
 
     @Test
