@@ -2,7 +2,6 @@ package com.cotato.recruit.domain.member.service;
 
 import com.cotato.recruit.domain.member.entity.Member;
 import com.cotato.recruit.domain.member.entity.MemberRole;
-import com.cotato.recruit.domain.member.entity.MemberStatus;
 import com.cotato.recruit.domain.member.repository.MemberListRepository;
 import com.cotato.recruit.global.exception.ErrorCode;
 import com.cotato.recruit.global.exception.RecruitException;
@@ -38,12 +37,7 @@ public class MemberListService {
     // 검색 결과, 페이지 수, 전체 권한 집계를 같은 MySQL 스냅샷에서 읽는다.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Result list(Member actor, RoleFilter role, String keyword, int page, int size) {
-        if (actor.getStatus() != MemberStatus.ACTIVE) {
-            throw new RecruitException(ErrorCode.AUTH_ACCOUNT_BLOCKED);
-        }
-        if (!MemberRole.OPERATORS.contains(actor.getRole())) {
-            throw new RecruitException(ErrorCode.AUTH_ACCESS_DENIED);
-        }
+        actor.requireOperator();
         if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) {
             throw new RecruitException(ErrorCode.COMMON_BAD_REQUEST, "페이지는 0부터, 크기는 1~100까지 지정하세요.");
         }

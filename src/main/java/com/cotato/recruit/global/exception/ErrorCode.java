@@ -29,7 +29,14 @@ public enum ErrorCode {
     AUTH_REFRESH_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-008", "다시 로그인해야 합니다."),
     AUTH_REFRESH_REUSED(HttpStatus.UNAUTHORIZED, "AUTH-009", "이미 사용한 Refresh Token입니다. 다시 로그인해 주세요."),
     AUTH_LOGIN_REVOKED(HttpStatus.UNAUTHORIZED, "AUTH-010", "종료된 로그인입니다."),
-    AUTH_STORE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AUTH-011", "인증 저장소를 일시적으로 사용할 수 없습니다.");
+    AUTH_STORE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AUTH-011", "인증 저장소를 일시적으로 사용할 수 없습니다."),
+
+    // MEMBER
+    MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "MEMBER-001", "회원을 찾을 수 없습니다."),
+    MEMBER_SELF_ROLE_CHANGE(HttpStatus.FORBIDDEN, "MEMBER-002", "본인의 권한은 변경할 수 없습니다."),
+    MEMBER_MASTER_PROTECTED(HttpStatus.FORBIDDEN, "MEMBER-003", "마스터의 권한은 변경할 수 없습니다."),
+    MEMBER_ROLE_CONFLICT(HttpStatus.CONFLICT, "MEMBER-004", "권한이 이미 변경되었습니다. 목록을 다시 조회하세요."),
+    MEMBER_BLOCKED_GRANT(HttpStatus.CONFLICT, "MEMBER-005", "이용이 제한된 회원에게 운영진 권한을 부여할 수 없습니다.");
 
     private final HttpStatus httpStatus;
     private final String code;
