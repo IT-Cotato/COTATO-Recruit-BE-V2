@@ -39,18 +39,20 @@ class MemberLoginServiceTest {
         var member = service.login(profile("subject-A"));
         assertThat(member.getRole()).isEqualTo(MemberRole.MEMBER);
         assertThat(member.getVersion()).isZero();
+        assertThat(member.getRoleVersion()).isZero();
         assertThat(member.getCreatedAt()).isNotNull();
     }
 
     @Test
     void repeatLoginUpdatesProfileWithoutChangingRole() {
         var original = service.login(profile("subject-A"));
-        jdbc.update("UPDATE members SET role = 'MASTER' WHERE id = ?", original.getId());
+        jdbc.update("UPDATE members SET role = 'MASTER', role_version = 1 WHERE id = ?", original.getId());
         var updated = service.login(new GoogleProfile("subject-A", "updated@example.com", "updated"));
         assertThat(updated.getId()).isEqualTo(original.getId());
         assertThat(updated.getRole()).isEqualTo(MemberRole.MASTER);
         assertThat(updated.getEmail()).isEqualTo("updated@example.com");
         assertThat(updated.getVersion()).isEqualTo(1L);
+        assertThat(updated.getRoleVersion()).isOne();
     }
 
     @Test

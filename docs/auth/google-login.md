@@ -1,7 +1,7 @@
 # Google 단일 로그인
 
 Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `jwt`와 `redis`를 함께 활성화하면 [JWT 인증 연동](#jwt-인증-연동)을 사용한다. 기본 환경은 기존 Spring Session JDBC 인증을 유지한다.
-회원 목록·권한 변경·변경 이력·마스터 초기 설정은 이 변경에 포함하지 않는다.
+신규 회원은 `MEMBER`로 가입한다. [최초 마스터 지정과 이력 확인](master-bootstrap.md)은 별도 운영 명령으로 수행한다. 회원 목록·운영진 권한 변경·이력 조회 API는 후속 범위이다.
 
 ## 실행 준비
 
@@ -42,8 +42,8 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
    │◀── CSRF 쿠키·헤더 값 ──┤                             │
    │ ④ POST /api/auth/refresh + CSRF 헤더                 │
    ├───────────────────────▶│ refresh(raw) ─────────────▶ 세대 1 → 2
-   │◀── Access + 새 쿠키 ───┤                             │
-   │ ⑤ GET /api/auth/me + Bearer                          │
+   │◀── Access + 회원 + 새 쿠키 ┤                          │
+   │ ⑤ (선택) GET /api/auth/me + Bearer                   │
    ├───────────────────────▶│ authenticate(raw) ────────▶ 회원 + 로그인 확인
    │◀── 회원 정보 ──────────┤                             │
    │ ⑥ POST /api/auth/logout + CSRF 헤더                  │
@@ -55,8 +55,8 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
 
 1. 브라우저 전체 이동으로 `GET /oauth2/authorization/google?returnTo=/mypage`를 연다. Google의 승인된 리디렉션 URI는 계속 백엔드의 `/login/oauth2/code/google`이다. 프론트 복귀 URL에는 서비스 토큰을 넣지 않는다.
 2. 복귀하거나 새로고침하면 `GET /api/auth/csrf`로 새 `data.headerName`과 `data.token`을 받는다. 로그인 전 CSRF는 버린다.
-3. `POST /api/auth/refresh`에 `X-CSRF-TOKEN` 헤더를 보낸다. 요청 본문은 없다. 응답의 `data.accessToken`, `data.tokenType`(Bearer), `data.expiresIn`(기본 900초)을 사용한다. Refresh는 브라우저가 자동 교체한다.
-4. Access는 메모리에만 보관하고 `GET /api/auth/me`에 `Authorization: Bearer <accessToken>`을 전송한다. Swagger에서는 인증 그룹에서 교체한 뒤 회원 그룹의 **Authorize → bearerAuth**에 Access 값만 입력한다.
+3. `POST /api/auth/refresh`에 `X-CSRF-TOKEN` 헤더를 보낸다. 요청 본문은 없다. `data.accessToken`은 메모리에만 보관한다. `data.tokenType`은 Bearer, `data.expiresIn`은 기본 900초이다. 브라우저는 Refresh 쿠키를 자동 교체한다.
+4. 로그인 직후에는 `data.member`로 화면을 구성한다. `memberId`(문자열), `displayName`, `email`, `role`, `status`, `version`, `createdAt`은 재발급 시 조회한 내 정보이다. 권한은 서버가 요청마다 다시 확인한다. 이후 별도로 최신 정보가 필요하면 `GET /api/auth/me`에 `Authorization: Bearer <accessToken>`을 전송한다. Swagger에서는 회원 그룹의 **Authorize → bearerAuth**에 Access 값만 입력한다.
 5. `POST /api/auth/logout`은 Refresh 쿠키와 CSRF 헤더로 호출한다. 정상 응답은 `data.loggedOut=true`이다. 서버가 두 쿠키를 만료시키며 프론트에서는 Access·CSRF와 회원 캐시를 지운다.
 
 다른 출처에서 쿠키를 주고받는 요청에는 `credentials: 'include'`를 지정한다. JWT 모드는 기본적으로 `FRONTEND_BASE_URL`만 허용하며 프론트와 API는 같은 사이트에 둔다.

@@ -1,9 +1,12 @@
 package com.cotato.recruit.domain.member.repository;
 
 import com.cotato.recruit.domain.member.entity.Member;
+import com.cotato.recruit.domain.member.entity.MemberRole;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +14,12 @@ import org.springframework.data.repository.query.Param;
 public interface MemberRepository extends JpaRepository<Member, Long> {
 
     Optional<Member> findByGoogleSub(String googleSub);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Member m where m.id = :id")
+    Optional<Member> findByIdForUpdate(@Param("id") long id);
+
+    boolean existsByRole(MemberRole role);
 
     /**
      * Google sub의 UNIQUE 제약으로 동시 최초 가입을 직렬화한다.

@@ -49,7 +49,9 @@ class JwtApiContractTest extends JwtHttpSupport {
                 assertThat(op.path("responses").propertyNames()).contains("200", "401", "403", "503");
             }
             assertThat(successFields(spec, REFRESH, "post"))
-                    .containsExactlyInAnyOrder("accessToken", "tokenType", "expiresIn");
+                    .containsExactlyInAnyOrder("accessToken", "tokenType", "expiresIn", "member");
+            assertThat(spec.at("/components/schemas/MyInfoResponse/properties").propertyNames())
+                    .containsExactlyInAnyOrder("memberId", "displayName", "email", "role", "status", "version", "createdAt");
             assertThat(successFields(spec, LOGOUT, "post")).contains("loggedOut");
         }
         for (var spec : List.of(member, all)) {

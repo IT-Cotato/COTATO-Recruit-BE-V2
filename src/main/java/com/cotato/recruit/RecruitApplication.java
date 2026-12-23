@@ -9,6 +9,10 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 public class RecruitApplication {
 
 	public static void main(String[] args) {
+		if (args.length > 0 && MasterBootstrapCommand.NAME.equals(args[0])) {
+			System.exit(MasterBootstrapCommand.run(args));
+			return;
+		}
 		SpringApplication.run(RecruitApplication.class, args);
 	}
 

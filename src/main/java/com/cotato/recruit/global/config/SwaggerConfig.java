@@ -31,7 +31,8 @@ public class SwaggerConfig {
             guide = """
                     [Google 로그인 시작](/oauth2/authorization/google?returnTo=/) 후 이 탭으로 돌아온다.
                     인증 그룹에서 GET /api/auth/csrf의 data.token을 X-CSRF-TOKEN으로 보내 POST /api/auth/refresh를 실행한다.
-                    회원 그룹에서 Authorize의 bearerAuth에 data.accessToken만 입력하고 GET /api/auth/me를 호출한다.
+                    data.member로 내 정보를 확인한다. 다시 조회할 때만 회원 그룹에서 Authorize의 bearerAuth에
+                    data.accessToken만 입력하고 GET /api/auth/me를 호출한다.
                     로그아웃에도 CSRF 헤더가 필요하다. 재발급은 동시에 한 번만 실행한다.
                     """;
         } else {
