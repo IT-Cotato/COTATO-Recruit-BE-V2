@@ -5,6 +5,7 @@ import static com.cotato.recruit.domain.member.service.MasterBootstrapService.Re
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.cotato.recruit.MasterBootstrapCommand;
 import com.cotato.recruit.domain.member.entity.Member;
 import com.cotato.recruit.domain.member.entity.MemberRole;
 import com.cotato.recruit.domain.member.repository.MemberRepository;
@@ -23,9 +24,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
-@SpringBootTest
+@SpringBootTest(classes = MasterBootstrapCommand.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("test")
-@Import({MySqlTestConfiguration.class, MasterBootstrapService.class})
+@Import({MySqlTestConfiguration.class, MemberLoginService.class})
 class MasterBootstrapServiceTest {
 
     @Autowired MasterBootstrapService bootstrap;

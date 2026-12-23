@@ -2,6 +2,7 @@ package com.cotato.recruit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cotato.recruit.domain.member.service.MasterBootstrapService;
 import com.cotato.recruit.support.MySqlTestConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,11 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 @Import(MySqlTestConfiguration.class)
 class RecruitApplicationTests {
+
+	@Test
+	void serverDoesNotLoadMasterBootstrap(@Autowired ApplicationContext context) {
+		assertThat(context.getBeansOfType(MasterBootstrapService.class)).isEmpty();
+	}
 
 	@Test
 	void applicationIsHealthyWithoutRedis(@Autowired ApplicationContext context, @Autowired HealthEndpoint health) {
