@@ -2,9 +2,11 @@ package com.cotato.recruit.api.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cotato.recruit.domain.member.service.GoogleProfile;
 import com.cotato.recruit.support.StubGoogleProvider;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,6 +27,7 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
             "/api/auth/csrf, GET, Content-Type",
             "/api/auth/me, GET, Authorization",
             "/api/admin/members, GET, Authorization",
+            "/api/admin/members/1/role, PATCH, Authorization",
             "/api/auth/refresh, POST, X-CSRF-TOKEN",
             "/api/auth/logout, POST, X-CSRF-TOKEN"
     })
@@ -56,10 +59,43 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
             "/api/admin/members, POST, Authorization",
             "/api/admin/members, GET, X-Unapproved",
             "/api/admin/members/1, GET, Authorization",
+            "/api/admin/members/1/role, PUT, Authorization",
+            "/api/admin/members/1/role, PATCH, X-Unapproved",
+            "/api/admin/members/1/role/extra, PATCH, X-CSRF-TOKEN",
             "/oauth2/authorization/google, GET, Content-Type"
     })
     void rejectsUnapprovedRoutesMethodsAndHeaders(String path, String method, String header) throws Exception {
         assertDenied(preflight(LOCAL, path, method, header));
+    }
+
+    @Test
+    void roleChangePreflightAllowsAllThreeRequiredHeadersOnBothOrigins() throws Exception {
+        for (String origin : List.of(LOCAL, WEB)) {
+            var response = preflight(origin, "/api/admin/members/7/role", "PATCH",
+                    "Authorization,Content-Type,X-CSRF-TOKEN");
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertAllowed(response, origin);
+            assertThat(response.headers().firstValue("Access-Control-Allow-Headers").orElseThrow())
+                    .containsIgnoringCase("Authorization").containsIgnoringCase("Content-Type")
+                    .containsIgnoringCase("X-CSRF-TOKEN");
+        }
+    }
+
+    @Test
+    void localOperatorCanPatchWithBearerAndCsrf() throws Exception {
+        login(StubGoogleProvider.Fault.NONE);
+        String csrf = csrf();
+        String access = exchange(csrf);
+        jdbc.update("UPDATE members SET role='ADMIN'");
+        long target = logins.login(new GoogleProfile("target", "target@example.test", "회원")).getId();
+        var result = sendLocal(HttpRequest.newBuilder(uri("/api/admin/members/" + target + "/role"))
+                .header("Authorization", "Bearer " + access)
+                .header("X-CSRF-TOKEN", csrf)
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"role\":\"ADMIN\",\"expectedRoleVersion\":0}")));
+        assertAllowed(result, LOCAL);
+        assertThat(result.statusCode()).isEqualTo(200);
+        assertThat(body(result).at("/data/changed").asBoolean()).isTrue();
     }
 
     @Test
