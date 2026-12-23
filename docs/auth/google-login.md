@@ -24,7 +24,7 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
 ## JWT 인증 연동
 
 [Redis](redis.md)와 [서명 키 두 쌍](jwt.md)을 준비하고 `SPRING_PROFILES_ACTIVE=local,jwt,redis ./gradlew bootRun`으로 실행한다.
-운영 전환에는 Redis와 애플리케이션 컨테이너에서 읽을 수 있는 PEM 경로가 필요하다. 호스트 파일의 경로만 환경변수로 넣으면 컨테이너에 파일이 마운트되지 않는다.
+운영에서는 [JWT 전환과 복구](production-jwt.md)에 따라 Redis와 서명 키를 준비하고 앱을 전환한다. 운영용 Compose가 컨테이너의 PEM 경로를 지정한다.
 기존 세션 쿠키는 JWT 모드에서 인증 수단으로 인정하지 않는다. 전환 시 다시 로그인한다.
 
 ```text
