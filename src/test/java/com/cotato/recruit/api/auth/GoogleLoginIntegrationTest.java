@@ -86,9 +86,10 @@ class GoogleLoginIntegrationTest extends GoogleHttpSupport {
         assertThat(all.at("/servers/0/url").asString()).isEqualTo("/");
     }
 
-    @Test
-    void rejectsExternalReturnPathBeforeStartingGoogleLogin() throws Exception {
-        var response = get("/oauth2/authorization/google?returnTo=https%3A%2F%2Fother.example.com");
+    @ParameterizedTest
+    @ValueSource(strings = {"returnTo=https%3A%2F%2Fother.example.com", "client=local"})
+    void sessionModeRejectsExternalReturnPathAndLocalClientBeforeGoogleLogin(String query) throws Exception {
+        var response = get("/oauth2/authorization/google?" + query);
         assertThat(response.statusCode()).isEqualTo(400);
         assertThat(body(response).path("code").asString()).isEqualTo("COMMON-001");
         assertThat(response.headers().firstValue("Location")).isEmpty();

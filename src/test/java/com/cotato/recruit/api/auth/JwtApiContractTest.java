@@ -60,6 +60,11 @@ class JwtApiContractTest extends JwtHttpSupport {
     }
 
     @Test
+    void disabledLocalOriginRejectsLocalLoginBeforeRedirectingToGoogle() throws Exception {
+        error(get("/oauth2/authorization/google?client=local"), 400, "COMMON-001");
+    }
+
+    @Test
     void onlyConfiguredFrontendGetsCredentialedCorsAndAuthorizationPreflight() throws Exception {
         String frontend = "http://localhost:3000";
         for (String path : List.of(REFRESH, ME)) {

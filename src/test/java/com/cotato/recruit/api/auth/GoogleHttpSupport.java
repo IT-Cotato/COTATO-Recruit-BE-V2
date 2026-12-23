@@ -102,16 +102,24 @@ abstract class GoogleHttpSupport {
     }
 
     URI start() throws Exception {
-        var response = get("/oauth2/authorization/google?returnTo=%2Fmypage");
+        return start("returnTo=%2Fmypage");
+    }
+
+    URI start(String query) throws Exception {
+        var response = get("/oauth2/authorization/google?" + query);
         assertThat(response.statusCode()).isEqualTo(302);
         return URI.create(response.headers().firstValue("Location").orElseThrow());
     }
 
     HttpResponse<String> login(StubGoogleProvider.Fault fault) throws Exception {
-        URI authorization = start();
+        return completeLogin(start(), fault, "");
+    }
+
+    HttpResponse<String> completeLogin(URI authorization, StubGoogleProvider.Fault fault, String extraQuery)
+            throws Exception {
         String code = google.codeFor(authorization, fault);
         String state = StubGoogleProvider.query(authorization.getRawQuery()).get("state");
-        return get("/login/oauth2/code/google?code=" + encode(code) + "&state=" + encode(state));
+        return get("/login/oauth2/code/google?code=" + encode(code) + "&state=" + encode(state) + extraQuery);
     }
 
     HttpResponse<String> get(String path) throws Exception {

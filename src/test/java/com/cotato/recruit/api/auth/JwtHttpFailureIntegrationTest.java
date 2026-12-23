@@ -12,7 +12,10 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.testcontainers.containers.GenericContainer;
 
-@TestPropertySource(properties = "spring.data.redis.timeout=500ms")
+@TestPropertySource(properties = {
+        "spring.data.redis.timeout=500ms",
+        "LOCAL_FRONTEND_BASE_URL=https://local-recruit.cotato.kr:3000"
+})
 class JwtHttpFailureIntegrationTest extends JwtHttpSupport {
 
     @Test
@@ -36,6 +39,11 @@ class JwtHttpFailureIntegrationTest extends JwtHttpSupport {
                     .equals("http://localhost:3000/login?authError=AUTH-011")).isTrue();
             assertThat(failed.headers().allValues("Set-Cookie").stream()
                     .noneMatch(header -> header.startsWith("RECRUIT_REFRESH="))).isTrue();
+            var local = completeLogin(start("client=local"), NONE, "");
+            assertThat(local.statusCode()).isEqualTo(302);
+            assertThat(local.headers().firstValue("Location"))
+                    .contains("https://local-recruit.cotato.kr:3000/login?authError=AUTH-011");
+            assertThat(cookie("RECRUIT_REFRESH").orElseThrow().getValue().equals(before)).isTrue();
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SPRING_SESSION", Integer.class)).isZero();
         } finally {
             docker.unpauseContainerCmd(container.getContainerId()).exec();
