@@ -60,6 +60,9 @@ class GoogleLoginIntegrationTest extends GoogleHttpSupport {
         var paths = auth.path("paths");
         var login = paths.path("/oauth2/authorization/google").path("get");
         assertThat(login.at("/parameters/0/name").asString()).isEqualTo("returnTo");
+        assertThat(login.at("/parameters/1/name").asString()).isEqualTo("client");
+        assertThat(login.at("/parameters/1/schema/enum")).isEqualTo(json.readTree("[\"web\"]"));
+        assertThat(login.path("description").asString()).doesNotContain("client=local");
         assertThat(login.at("/responses/302/headers/Location").isObject()).isTrue();
         assertThat(login.at("/responses/400/content/application~1json/example/code").asString()).isEqualTo("COMMON-001");
         assertThat(paths.path("/login/oauth2/code/google").at("/get/responses/302").isObject()).isTrue();

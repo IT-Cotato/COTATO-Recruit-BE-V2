@@ -1,6 +1,7 @@
 package com.cotato.recruit.api.auth.docs;
 
 import com.cotato.recruit.api.auth.dto.LogoutResponse;
+import com.cotato.recruit.domain.auth.LoginRedirectPolicy;
 import com.cotato.recruit.global.common.response.ErrorResponse;
 import com.cotato.recruit.global.exception.ErrorCode;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -18,6 +19,7 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import java.lang.reflect.Type;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.utils.SpringDocAnnotationsUtils;
 import org.springframework.core.ParameterizedTypeReference;
@@ -25,6 +27,7 @@ import org.springframework.stereotype.Component;
 
 /** 활성 인증 방식에 맞게 필터 경로와 API 보안 요구사항을 문서화한다. */
 @Component
+@RequiredArgsConstructor
 public class AuthOpenApi implements OpenApiCustomizer {
 
     private static final String LOGIN = "/oauth2/authorization/google";
@@ -32,6 +35,7 @@ public class AuthOpenApi implements OpenApiCustomizer {
     private static final String LOGOUT = "/api/auth/logout";
     private static final String REFRESH = "/api/auth/refresh";
     private static final String ME = "/api/auth/me";
+    private final LoginRedirectPolicy redirectPolicy;
 
     @Override
     public void customise(OpenAPI api) {
@@ -76,17 +80,28 @@ public class AuthOpenApi implements OpenApiCustomizer {
     }
 
     private Operation login(OpenAPI api) {
+        var clients = redirectPolicy.allowedClients();
+        var client = new StringSchema();
+        client.setEnum(clients);
+        client.setDefault("web");
+        String localLink = clients.contains("local")
+                ? "[로컬 HTTPS로 복귀하기](/oauth2/authorization/google?client=local&returnTo=/mypage)" : "";
         return operation("startGoogleLogin", "Google 로그인 시작")
                 .description("""
                         로그인 버튼에서 브라우저 전체 페이지를 이 주소로 이동한다.
                         [브라우저에서 시작하기](/oauth2/authorization/google?returnTo=/)
+                        %s
 
+                        허용되지 않은 환경·경로 또는 중복된 client·returnTo는 Google 이동 전에 400으로 거부한다.
                         인증 요청은 5분 동안 유효하며 같은 세션에서 마지막 요청만 유지한다.
                         Swagger의 Try it out 또는 fetch로 Google 계정 선택 화면을 열 수 없다.
-                        """)
+                        """.formatted(localLink))
                 .addParametersItem(new QueryParameter().name("returnTo")
                         .description("성공 후 프론트 경로. /, /recruitments, /mypage, /admin 및 해당 하위 경로만 허용한다.")
                         .schema(new StringSchema()._default("/")).example("/mypage"))
+                .addParametersItem(new QueryParameter().name("client")
+                        .description("복귀 환경을 선택한다. 생략하면 web으로 복귀하며 URL을 직접 지정할 수 없다.")
+                        .schema(client))
                 .responses(new ApiResponses()
                         .addApiResponse("302", redirect("Google 계정 선택 화면으로 이동"))
                         .addApiResponse("400", error(api, ErrorCode.COMMON_BAD_REQUEST, "GET", LOGIN)));
@@ -99,10 +114,12 @@ public class AuthOpenApi implements OpenApiCustomizer {
                         %s
                         첫 가입 권한은 MEMBER다.
 
-                        실패 시 프론트의 `/login?authError=코드`로 이동한다.
+                        로그인 시작 시 저장한 환경을 사용한다. 콜백의 client·returnTo는 무시한다.
+                        실패 시 해당 환경의 `/login?authError=코드`로 이동한다.
+                        유효한 인증 요청이 없으면 기본 프론트(web)로 복귀한다.
 
                         * OAUTH-001 — 사용자 취소
-                        * OAUTH-002 — 세션 불일치 또는 인증 요청 만료
+                        * OAUTH-002 — 요청 불일치·만료·재사용 또는 복귀 환경 비활성화
                         * OAUTH-003 — Google 인증 정보 검증 실패
                         * AUTH-004 — 이용 제한 계정
                         * COMMON-005 — 일시적인 인증 처리 오류

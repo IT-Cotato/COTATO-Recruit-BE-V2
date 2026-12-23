@@ -20,6 +20,19 @@ class GoogleLoginRedirectIntegrationTest extends JwtHttpSupport {
     private static final String WEB = "https://recruit.cotato.kr";
 
     @Test
+    void swaggerOffersLocalOnlyOnLoginStartAndDefaultsToWeb() throws Exception {
+        var paths = body(get("/v3/api-docs/auth")).path("paths");
+        var login = paths.path("/oauth2/authorization/google").path("get");
+        var client = login.at("/parameters/1");
+        assertThat(client.path("name").asString()).isEqualTo("client");
+        assertThat(client.at("/schema/default").asString()).isEqualTo("web");
+        assertThat(client.at("/schema/enum")).isEqualTo(json.readTree("[\"web\",\"local\"]"));
+        assertThat(login.path("description").asString()).contains("client=local&returnTo=/mypage");
+        var callback = paths.path("/login/oauth2/code/google").at("/get/parameters");
+        assertThat(callback.toString()).doesNotContain("\"client\"", "\"returnTo\"");
+    }
+
+    @Test
     void localLoginKeepsTheGoogleCallbackFixedAndRestoresOnlyTheSavedTarget() throws Exception {
         String path = "/recruitments/8/apply?part=backend&step=2";
         var authorization = start("client=local&returnTo=" + encode(path));
