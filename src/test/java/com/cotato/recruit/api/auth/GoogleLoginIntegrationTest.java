@@ -60,6 +60,9 @@ class GoogleLoginIntegrationTest extends GoogleHttpSupport {
         var admin = adminPaths.path("/api/admin/members").path("get");
         assertThat(admin.at("/security/0/sessionCookie").isArray()).isTrue();
         assertThat(admin.path("responses").has("503")).isFalse();
+        var history = adminPaths.path("/api/admin/members/role-histories").path("get");
+        assertThat(history.at("/security/0/sessionCookie").isArray()).isTrue();
+        assertThat(history.path("responses").has("503")).isFalse();
         var patch = adminPaths.path("/api/admin/members/{memberId}/role").path("patch");
         assertThat(patch.at("/security/0/sessionCookie").isArray()).isTrue();
         assertThat(patch.path("responses").has("503")).isFalse();
@@ -252,6 +255,22 @@ class GoogleLoginIntegrationTest extends GoogleHttpSupport {
         assertThat(get("/api/admin/members").statusCode()).isEqualTo(403);
         jdbc.update("UPDATE members SET role='MASTER', status='BLOCKED'");
         assertThat(body(get("/api/admin/members")).path("code").asString()).isEqualTo("AUTH-004");
+    }
+
+    @Test
+    void sessionHistoryReadsTheCurrentRoleAndDoesNotAuthorizeByActorFilter() throws Exception {
+        String path = "/api/admin/members/role-histories";
+        assertThat(get(path).statusCode()).isEqualTo(401);
+        login(StubGoogleProvider.Fault.NONE);
+        assertThat(get(path + "?actorMemberId=1").statusCode()).isEqualTo(403);
+        jdbc.update("UPDATE members SET role='ADMIN'");
+        var allowed = get(path);
+        assertThat(allowed.statusCode()).isEqualTo(200);
+        assertThat(body(allowed).at("/data/content").isEmpty()).isTrue();
+        jdbc.update("UPDATE members SET role='MEMBER'");
+        assertThat(get(path).statusCode()).isEqualTo(403);
+        jdbc.update("UPDATE members SET role='MASTER', status='BLOCKED'");
+        assertThat(body(get(path)).path("code").asString()).isEqualTo("AUTH-004");
     }
 
     @Test

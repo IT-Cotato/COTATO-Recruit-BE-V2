@@ -1,7 +1,7 @@
 # Google 단일 로그인
 
 Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `jwt`와 `redis`를 함께 활성화하면 [JWT 인증 연동](#jwt-인증-연동)을 사용한다. 기본 환경은 기존 Spring Session JDBC 인증을 유지한다.
-신규 회원은 `MEMBER`로 가입한다. [최초 마스터 지정과 이력 확인](master-bootstrap.md)은 별도 운영 명령으로 수행한다. 운영진과 마스터는 [회원 목록](#운영진-회원-목록)을 조회하고 [다른 회원의 권한](#회원-권한-변경)을 변경할 수 있다.
+신규 회원은 `MEMBER`로 가입한다. [최초 마스터 지정](master-bootstrap.md)은 별도 운영 명령으로 수행한다. 운영진과 마스터는 [회원 목록](#운영진-회원-목록)을 조회하고 [다른 회원의 권한](#회원-권한-변경)을 변경하거나 [변경 이력](#회원-권한-변경-이력)을 확인할 수 있다.
 
 ## 실행 준비
 
@@ -73,6 +73,7 @@ Google OIDC로 신원을 확인하고 MySQL의 회원을 생성·조회한다. `
 | --- | --- |
 | `GET /api/auth/csrf` | `Content-Type` |
 | `GET /api/auth/me`, `GET /api/admin/members` | `Authorization`, `Content-Type` |
+| `GET /api/admin/members/role-histories` | `Authorization`, `Content-Type` |
 | `PATCH /api/admin/members/{memberId}/role` | `Authorization`, `Content-Type`, `X-CSRF-TOKEN` |
 | `POST /api/auth/refresh`, `POST /api/auth/logout` | `X-CSRF-TOKEN`, `Content-Type` |
 
@@ -132,6 +133,25 @@ JWT 모드에서는 `Authorization: Bearer {accessToken}`을 보내고 세션 �
 | 409 | `MEMBER-005` | 차단된 회원은 승격할 수 없다. 기존 운영진 권한 회수는 가능하다. |
 
 응답 유실 시에도 목록에서 최신 권한과 버전을 확인한다. 동일 요청을 다시 보내면 기존 변경이 반영된 경우 `MEMBER-004`가 발생한다.
+
+### 회원 권한 변경 이력
+
+Swagger **관리자 · 회원** 그룹에서 `GET /api/admin/members/role-histories`를 실행한다. 활성 `ADMIN`과 `MASTER`만 조회할 수 있다. JWT 모드에서는 Bearer Access Token, 세션 모드에서는 로그인 쿠키를 사용한다. 본문과 CSRF 헤더는 필요하지 않다.
+
+| 쿼리 | 기본값 | 의미 |
+| --- | --- | --- |
+| `targetMemberId` | 전체 | 권한이 바뀐 회원 ID. 회원 목록의 `memberId`를 그대로 전달한다. |
+| `actorMemberId` | 전체 | 권한을 변경한 회원 ID. 지정하면 시스템 이력은 제외된다. |
+| `changeType` | 전체 | `INITIAL_MASTER` 최초 마스터 지정, `GRANT_ADMIN` 운영진 부여, `REVOKE_ADMIN` 운영진 회수 |
+| `page` | 0 | 0부터 시작하는 페이지 번호 |
+| `size` | 20 | 페이지당 1~100건. `page × size`는 2,147,483,647 이하이다. |
+
+필터는 모두 AND 조건으로 결합한다. 예를 들어 `GET /api/admin/members/role-histories?targetMemberId=42&changeType=GRANT_ADMIN&size=10`은 회원 42의 최근 운영진 승격 이력을 최대 10건 반환한다.
+
+- `data.content`는 변경 시각(`createdAt`, UTC) 내림차순이며 같은 시각이면 `historyId` 내림차순이다. `page`, `size`, `totalElements`, `totalPages`는 해당 조건의 페이지 정보이다. 새 변경이 발생하면 페이지 경계가 이동할 수 있으므로 최신 결과는 첫 페이지부터 다시 조회한다.
+- `historyId`, `targetMemberId`, `actorMemberId`는 문자열 ID이다. `actorType=SYSTEM`인 최초 지정은 `actorMemberId`와 `actorDisplayName`이 null이다. 운영진과 마스터의 수동 변경은 모두 `actorType=MEMBER`이다.
+- `previousRole`, `newRole`, `changeType`, `roleVersion`은 해당 변경 당시의 값이다. `targetDisplayName`과 `actorDisplayName`은 현재 표시 이름이며 null일 수 있다. 이름이 바뀌어도 ID로 구분한다. 이메일과 Google 식별자는 반환하지 않는다.
+- 일치하는 이력이 없거나 마지막 페이지를 넘으면 200과 빈 배열을 반환한다. 잘못된 ID, 유형 또는 페이지는 400(`COMMON-001`), 인증 실패는 401, 일반·차단 회원은 403이다. 조회 조건의 회원 ID로 조회자의 권한이 바뀌지 않는다.
 
 ### Google 로그인 후 복귀 환경 선택
 

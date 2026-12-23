@@ -96,7 +96,8 @@ public class SecurityConfig {
                                 "/api/auth/csrf", "/actuator/health", "/actuator/health/**",
                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // JWT와 세션 모두 회원 서비스에서 현재 운영진 권한을 검사한다. 변경 요청에는 CSRF도 필요하다.
-                        .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/admin/members").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/admin/members",
+                                "/api/admin/members/role-histories").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/admin/members/{memberId}/role").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
                         // 모집·관리자 API는 각 기능에서 인가 규칙을 추가하기 전까지 닫아 둔다.

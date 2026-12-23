@@ -8,7 +8,6 @@ import com.cotato.recruit.global.exception.RecruitException;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,9 +37,7 @@ public class MemberListService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Result list(Member actor, RoleFilter role, String keyword, int page, int size) {
         actor.requireOperator();
-        if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) {
-            throw new RecruitException(ErrorCode.COMMON_BAD_REQUEST, "페이지는 0부터, 크기는 1~100까지 지정하세요.");
-        }
+        var pageable = MemberPageRequest.of(page, size);
 
         String term = keyword.strip();
         if (term.codePointCount(0, term.length()) > 320) {
@@ -48,7 +45,7 @@ public class MemberListService {
         }
         String pattern = term.isEmpty() ? null : "%" + term.replace("!", "!!")
                 .replace("%", "!%").replace("_", "!_") + "%";
-        var result = members.search(role.roles, pattern, PageRequest.of(page, size));
+        var result = members.search(role.roles, pattern, pageable);
         return new Result(result, summary());
     }
 
