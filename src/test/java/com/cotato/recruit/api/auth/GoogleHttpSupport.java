@@ -81,10 +81,14 @@ abstract class GoogleHttpSupport {
     }
 
     HttpResponse<String> logoutPreflight(String origin) throws Exception {
-        var request = HttpRequest.newBuilder(uri("/api/auth/logout"))
+        return preflight(origin, "/api/auth/logout", "POST", "X-CSRF-TOKEN");
+    }
+
+    HttpResponse<String> preflight(String origin, String path, String method, String headers) throws Exception {
+        var request = HttpRequest.newBuilder(uri(path))
                 .header("Origin", origin)
-                .header("Access-Control-Request-Method", "POST")
-                .header("Access-Control-Request-Headers", "X-CSRF-TOKEN")
+                .header("Access-Control-Request-Method", method)
+                .header("Access-Control-Request-Headers", headers)
                 .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
                 .build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());

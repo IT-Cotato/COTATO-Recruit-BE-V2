@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class LoginRedirectPolicyTest {
 
     private final LoginRedirectPolicy policy = new LoginRedirectPolicy(
-            new AuthProperties(URI.create("http://localhost:3000"), Duration.ofMinutes(5)));
+            new AuthProperties(URI.create("http://localhost:3000"), null, Duration.ofMinutes(5)));
 
     @ParameterizedTest
     @ValueSource(strings = {"/", "/mypage", "/admin/members", "/recruitments/8/apply?part=backend"})
