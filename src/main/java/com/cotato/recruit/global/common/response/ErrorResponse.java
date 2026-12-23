@@ -21,9 +21,9 @@ public class ErrorResponse {
     private final String method;
     private final String path;
 
-    @Schema(implementation = String.class, example = "2026-10-01 09:00:00")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
-    private final LocalDateTime timestamp = LocalDateTime.now();
+    @Schema(implementation = String.class, description = "응답 시각(한국 표준시)", example = "2026-10-01 09:00:00")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = ResponseTimestamp.PATTERN)
+    private final LocalDateTime timestamp = ResponseTimestamp.now();
 
     private ErrorResponse(int status, String code, String message, String method, String path) {
         this.status = status;
