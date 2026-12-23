@@ -11,7 +11,7 @@
 #    .env 에 DB_NAME, DB_USERNAME, DB_PASSWORD 를 넣고 --profile db 를 붙여 실행한다.
 #    docker compose -f docker-compose.prod.yml --profile db up -d --build
 #
-# 3. Redis는 별도로 준비하고 정상 기동 후 앱의 redis 프로필을 켠다. docs/auth/redis.md 참고.
+# 3. 운영 JWT 전환은 deploy.sh jwt 로 실행한다. docs/auth/production-jwt.md 참고.
 services:
   app:
     build: .
@@ -26,7 +26,7 @@ services:
     # .env 의 변수를 모두 앱에 넘긴다. 새 변수는 .env 에만 적으면 된다.
     # 아래 environment 에는 compose 가 값을 고정하거나 기본값을 정하는 것만 적는다. 같은 이름이면 environment 가 우선한다.
     env_file:
-      - path: .env
+      - path: ${RECRUIT_ENV_FILE:-.env}
         required: false
     environment:
       SPRING_PROFILES_ACTIVE: prod
