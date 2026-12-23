@@ -37,9 +37,11 @@ compose() {
   local files=(-f "$APP_DIR/docker-compose.prod.yml")
   if [ "$mode" = jwt ]; then
     files+=(-f "$APP_DIR/docker-compose.jwt.yml")
+  elif [ "$mode" = session ]; then
+    # 명시적으로 세션 복귀를 선택한 경우에만 기존 include를 무시한다.
+    local -x SPRING_PROFILES_INCLUDE=""
   fi
-  # 앱의 env_file과 Compose 치환에 같은 파일을 쓰고, 롤백 시 이전 include를 제거한다.
-  RECRUIT_ENV_FILE="$ENV_FILE" APP_IMAGE="$image" SPRING_PROFILES_INCLUDE="" \
+  RECRUIT_ENV_FILE="$ENV_FILE" APP_IMAGE="$image" \
     docker compose --env-file "$ENV_FILE" "${files[@]}" "$@"
 }
 
@@ -48,9 +50,17 @@ check_jwt() {
   local image=$1 dir=$APP_DIR/jwt-keys purpose
   compose "$image" jwt config --quiet || return 1
   for purpose in access refresh; do
-    grep -qx -- '-----BEGIN PRIVATE KEY-----' "$dir/$purpose.pem" || return 1
+    grep -qx -- '-----BEGIN PRIVATE KEY-----' "$dir/$purpose.pem" || {
+      log "$purpose 개인키의 PKCS#8 형식을 확인한다."; return 1;
+    }
     openssl pkey -in "$dir/$purpose.pem" -passin pass: -pubout \
-      | cmp -s - "$dir/$purpose-public.pem" || return 1
+      | cmp -s - "$dir/$purpose-public.pem" || {
+        log "$purpose 공개키와 개인키가 일치하지 않는다."; return 1;
+      }
+    openssl rsa -pubin -in "$dir/$purpose-public.pem" -noout -text \
+      | awk -F '[()]' '/Public-Key:/ { bits=$2+0 } END { exit (bits < 2048) }' || {
+        log "$purpose 키는 2048비트 이상의 RSA여야 한다."; return 1;
+      }
   done
   if cmp -s "$dir/access-public.pem" "$dir/refresh-public.pem"; then
     log "Access와 Refresh 서명 키가 같다."
@@ -64,7 +74,7 @@ check_jwt() {
   # 비영속 Redis 재생성은 전체 로그아웃을 유발한다. 실행 중인 인스턴스를 그대로 검사한다.
   compose "$image" jwt up -d --no-recreate --wait --wait-timeout "$WAIT_TIMEOUT" redis || return 1
   compose "$image" jwt run --rm --no-deps -T --entrypoint sh redis -ec \
-    'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h redis ping | grep -qx PONG'
+    'REDISCLI_AUTH="$REDIS_PASSWORD" timeout 5 redis-cli -h redis ping | grep -qx PONG'
 }
 
 start() {
@@ -89,7 +99,8 @@ fi
 # 타이머와 수동 전환은 동일한 잠금을 사용한다. 프로세스 종료 시 잠금도 해제된다.
 exec 9>"$APP_DIR/deploy.lock"
 flock -n 9 || { log "다른 배포가 진행 중이거나 잠금을 얻지 못했다."; exit 1; }
-mode=session
+# 전환 전에는 Redis 연결만 먼저 켠 기존 배포도 그대로 둔다.
+mode=default
 if [ -f "$MODE_FILE" ]; then
   mode=$(cat "$MODE_FILE")
   case "$mode" in
