@@ -48,3 +48,24 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+// JVM 기본 시간대는 프로세스 전체에 적용되므로 각 비교군에 독립적인 테스트 워커를 사용한다.
+def memberTimeSpec = '**/MemberTimeZoneTest.class'
+tasks.named('test') {
+	exclude memberTimeSpec
+}
+['Seoul': 'Asia/Seoul', 'Utc': 'UTC'].each { suffix, zone ->
+	def comparison = tasks.register("testMemberTime${suffix}", Test) {
+		group = 'verification'
+		description = "회원의 DB 원문과 UTC 응답 비교 (${zone})"
+		testClassesDirs = sourceSets.test.output.classesDirs
+		classpath = sourceSets.test.runtimeClasspath
+		useJUnitPlatform()
+		include memberTimeSpec
+		systemProperty 'user.timezone', zone
+		systemProperty 'member.test.zone', zone
+	}
+	tasks.named('check') {
+		dependsOn comparison
+	}
+}
