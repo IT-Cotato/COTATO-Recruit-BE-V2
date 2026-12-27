@@ -1,0 +1,121 @@
+package com.cotato.recruit.domain.recruitment.entity;
+
+import com.cotato.recruit.global.common.entity.BaseEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+/**
+ * 모집 공고 한 건. 공고에 적는 내용, 필수 모집 일정, 게시 상태를 가진다.
+ * 모집 예정·중·마감은 저장하지 않고 일정과 closedEarlyAt 으로 계산한다. 임시저장을 위해 입력값은 비어 있을 수 있다.
+ */
+@Getter
+@Entity
+@Table(name = "recruitments")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Recruitment extends BaseEntity {
+
+    public enum RecruitmentType { REGULAR, ADDITIONAL }
+    public enum PublishStatus { DRAFT, PUBLISHED }
+
+    // 식별자 (자동 증가)
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    // 기수 (예: 15)
+    @Column
+    private Integer generation;
+
+    // 모집 파트
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 30)
+    private Part part;
+
+    // 정규 모집 / 추가 모집
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "recruitment_type", nullable = false, length = 20)
+    private RecruitmentType recruitmentType;
+
+    // 공고 제목
+    @Column(length = 50)
+    private String title;
+
+    // 정기 세션 (예: 매주 금요일 19시)
+    @Column(name = "regular_session", length = 100)
+    private String regularSession;
+
+    // 활동 기간 (예: 2027년 01월 ~ 2027년 06월)
+    @Column(name = "activity_period", length = 100)
+    private String activityPeriod;
+
+    // 모집 상세. 편집기로 쓴 본문 전체
+    @Column(columnDefinition = "mediumtext")
+    private String content;
+
+    // 서류 접수 시작
+    @Column(name = "application_start_at")
+    private LocalDateTime applicationStartAt;
+
+    // 서류 접수 마감
+    @Column(name = "application_end_at")
+    private LocalDateTime applicationEndAt;
+
+    // 서류 합격 발표
+    @Column(name = "document_result_at")
+    private LocalDateTime documentResultAt;
+
+    // 면접 시작일 (날짜만)
+    @Column(name = "interview_start_date")
+    private LocalDate interviewStartDate;
+
+    // 면접 종료일 (날짜만)
+    @Column(name = "interview_end_date")
+    private LocalDate interviewEndDate;
+
+    // 최종 합격 발표
+    @Column(name = "final_result_at")
+    private LocalDateTime finalResultAt;
+
+    // DRAFT: 비공개(임시저장), PUBLISHED: 공개
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "publish_status", nullable = false, length = 20)
+    private PublishStatus publishStatus;
+
+    // 조기 마감한 시각. 다시 모집하면 비운다
+    @Column(name = "closed_early_at")
+    private LocalDateTime closedEarlyAt;
+
+    // 삭제 시각. 지원서를 남겨야 해서 행은 지우지 않는다
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    // 등록한 운영진의 회원 ID
+    @Column(name = "created_by", nullable = false, updatable = false)
+    private Long createdBy;
+
+    // 마지막으로 수정한 운영진의 회원 ID
+    @Column(name = "updated_by", nullable = false)
+    private Long updatedBy;
+
+    // 두 운영진의 동시 수정 감지용
+    @Version
+    @Column(nullable = false)
+    private Long version;
+}
