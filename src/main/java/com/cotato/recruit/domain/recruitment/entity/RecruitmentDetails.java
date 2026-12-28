@@ -97,7 +97,7 @@ public record RecruitmentDetails(
         }
     }
 
-    private static LocalDateTime koreanTime(LocalDateTime utc) {
+    static LocalDateTime koreanTime(LocalDateTime utc) {
         return utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(KOREA).toLocalDateTime();
     }
 

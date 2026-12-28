@@ -12,6 +12,8 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -30,6 +32,8 @@ public class Recruitment extends BaseEntity {
 
     public enum RecruitmentType { REGULAR, ADDITIONAL }
     public enum PublishStatus { DRAFT, PUBLISHED }
+    /** 조회 시점에 계산하는 모집 상태. DB 에 저장하지 않는다. */
+    public enum RecruitmentStatus { DRAFT, SCHEDULED, OPEN, CLOSED }
 
     // 식별자 (자동 증가)
     @Id
@@ -131,6 +135,34 @@ public class Recruitment extends BaseEntity {
         recruitment.createdBy = memberId;
         recruitment.updatedBy = memberId;
         return recruitment;
+    }
+
+    /** 접수 시작 시각부터 모집 중이고, 마감 시각이 되면 마감이다. */
+    public RecruitmentStatus statusAt(LocalDateTime now) {
+        if (publishStatus == PublishStatus.DRAFT) {
+            return RecruitmentStatus.DRAFT;
+        }
+        if (isClosedEarly()) {
+            return RecruitmentStatus.CLOSED;
+        }
+        // 공개 공고는 등록할 때 필수값을 확인했으므로 접수 시작·마감이 있다.
+        if (now.isBefore(applicationStartAt)) {
+            return RecruitmentStatus.SCHEDULED;
+        }
+        return now.isBefore(applicationEndAt) ? RecruitmentStatus.OPEN : RecruitmentStatus.CLOSED;
+    }
+
+    /** 모집 중일 때만 접수 마감까지 남은 날 수(D-N)를 한국 날짜 기준으로 알려 준다. */
+    public Optional<Long> daysLeftAt(LocalDateTime now) {
+        if (statusAt(now) != RecruitmentStatus.OPEN) {
+            return Optional.empty();
+        }
+        return Optional.of(ChronoUnit.DAYS.between(RecruitmentDetails.koreanTime(now).toLocalDate(),
+                RecruitmentDetails.koreanTime(applicationEndAt).toLocalDate()));
+    }
+
+    public boolean isClosedEarly() {
+        return closedEarlyAt != null;
     }
 
     private void apply(RecruitmentDetails details) {
