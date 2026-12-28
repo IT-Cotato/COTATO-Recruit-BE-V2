@@ -118,4 +118,34 @@ public class Recruitment extends BaseEntity {
     @Version
     @Column(nullable = false)
     private Long version;
+
+    /** 새 공고를 만든다. 공개 상태로 만들 때는 필수값과 일정 순서를 먼저 확인한다. */
+    public static Recruitment create(RecruitmentDetails details, PublishStatus publishStatus, long memberId,
+            LocalDateTime now) {
+        if (publishStatus == PublishStatus.PUBLISHED) {
+            details.requirePublishable(now);
+        }
+        var recruitment = new Recruitment();
+        recruitment.apply(details);
+        recruitment.publishStatus = publishStatus;
+        recruitment.createdBy = memberId;
+        recruitment.updatedBy = memberId;
+        return recruitment;
+    }
+
+    private void apply(RecruitmentDetails details) {
+        generation = details.generation();
+        part = details.part();
+        recruitmentType = details.recruitmentType();
+        title = details.title();
+        regularSession = details.regularSession();
+        activityPeriod = details.activityPeriod();
+        content = details.content();
+        applicationStartAt = details.applicationStartAt();
+        applicationEndAt = details.applicationEndAt();
+        documentResultAt = details.documentResultAt();
+        interviewStartDate = details.interviewStartDate();
+        interviewEndDate = details.interviewEndDate();
+        finalResultAt = details.finalResultAt();
+    }
 }

@@ -77,4 +77,12 @@ public class SwaggerConfig {
                 .addOpenApiCustomizer(securityEndpoints::customiseMember)
                 .build();
     }
+
+    @Bean
+    public GroupedOpenApi adminRecruitmentApi(AuthOpenApi securityEndpoints) {
+        return GroupedOpenApi.builder().group("admin-recruitments").displayName("관리자 · 모집 공고")
+                .pathsToMatch("/api/admin/recruitments", "/api/admin/recruitments/**")
+                .addOpenApiCustomizer(securityEndpoints::customiseMember)
+                .build();
+    }
 }
