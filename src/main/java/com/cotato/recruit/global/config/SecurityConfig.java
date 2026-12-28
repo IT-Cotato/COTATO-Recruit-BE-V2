@@ -95,6 +95,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/oauth2/authorization/google", "/login/oauth2/code/google",
                                 "/api/auth/csrf", "/actuator/health", "/actuator/health/**",
                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/faqs").permitAll()
+                        // FAQ 관리도 Service에서 현재 회원의 운영진 권한을 검사한다.
+                        .requestMatchers(HttpMethod.GET, "/api/admin/faq-categories",
+                                "/api/admin/faq-categories/{categoryId}/faqs").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/admin/faq-categories",
+                                "/api/admin/faq-categories/{categoryId}/faqs").authenticated()
                         // JWT와 세션 모두 회원 서비스에서 현재 운영진 권한을 검사한다. 변경 요청에는 CSRF도 필요하다.
                         .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/admin/members",
                                 "/api/admin/members/role-histories").authenticated()

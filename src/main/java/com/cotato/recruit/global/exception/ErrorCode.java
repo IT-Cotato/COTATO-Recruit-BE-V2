@@ -36,7 +36,12 @@ public enum ErrorCode {
     MEMBER_SELF_ROLE_CHANGE(HttpStatus.FORBIDDEN, "MEMBER-002", "본인의 권한은 변경할 수 없습니다."),
     MEMBER_MASTER_PROTECTED(HttpStatus.FORBIDDEN, "MEMBER-003", "마스터의 권한은 변경할 수 없습니다."),
     MEMBER_ROLE_CONFLICT(HttpStatus.CONFLICT, "MEMBER-004", "권한이 이미 변경되었습니다. 목록을 다시 조회하세요."),
-    MEMBER_BLOCKED_GRANT(HttpStatus.CONFLICT, "MEMBER-005", "이용이 제한된 회원에게 운영진 권한을 부여할 수 없습니다.");
+    MEMBER_BLOCKED_GRANT(HttpStatus.CONFLICT, "MEMBER-005", "이용이 제한된 회원에게 운영진 권한을 부여할 수 없습니다."),
+
+    // FAQ
+    FAQ_CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "FAQ-001", "FAQ 구분을 찾을 수 없습니다."),
+    FAQ_INVALID_REFERENCE(HttpStatus.BAD_REQUEST, "FAQ-002", "중복되거나 유효하지 않은 FAQ 또는 구분 ID입니다."),
+    FAQ_CATEGORY_NAME_CONFLICT(HttpStatus.CONFLICT, "FAQ-003", "이미 사용 중이거나 중복된 FAQ 구분 이름입니다.");
 
     private final HttpStatus httpStatus;
     private final String code;

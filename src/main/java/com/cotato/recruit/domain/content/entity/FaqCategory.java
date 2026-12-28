@@ -32,4 +32,15 @@ public class FaqCategory extends BaseEntity {
     // 표시 순서
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
+
+    public static FaqCategory create(String name, int sortOrder) {
+        var category = new FaqCategory();
+        category.update(name, sortOrder);
+        return category;
+    }
+
+    public void update(String name, int sortOrder) {
+        this.name = name;
+        this.sortOrder = sortOrder;
+    }
 }
