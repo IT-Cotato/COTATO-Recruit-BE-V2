@@ -44,4 +44,18 @@ public class Faq extends BaseEntity {
     // 구분 안의 표시 순서
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
+
+    public static Faq create(FaqCategory category, String question, String answer, int sortOrder) {
+        var faq = new Faq();
+        faq.category = category;
+        faq.update(question, answer, sortOrder);
+        return faq;
+    }
+
+    /** 구분은 유지하고 질문, 답변, 표시 순서만 변경한다. */
+    public void update(String question, String answer, int sortOrder) {
+        this.question = question;
+        this.answer = answer;
+        this.sortOrder = sortOrder;
+    }
 }
