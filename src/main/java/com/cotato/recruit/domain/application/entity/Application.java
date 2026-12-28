@@ -1,6 +1,7 @@
 package com.cotato.recruit.domain.application.entity;
 
-import com.cotato.recruit.domain.recruitment.entity.Part;
+import com.cotato.recruit.domain.application.enums.ApplicationStatus;
+import com.cotato.recruit.domain.recruitment.enums.Part;
 import com.cotato.recruit.global.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -30,8 +31,6 @@ import org.hibernate.type.SqlTypes;
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Application extends BaseEntity {
-
-    public enum ApplicationStatus { DRAFT, SUBMITTED }
 
     // 식별자 (자동 증가)
     @Id

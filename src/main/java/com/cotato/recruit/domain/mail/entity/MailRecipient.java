@@ -1,5 +1,7 @@
 package com.cotato.recruit.domain.mail.entity;
 
+import com.cotato.recruit.domain.mail.enums.RecipientGroup;
+import com.cotato.recruit.domain.mail.enums.SendResult;
 import com.cotato.recruit.global.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -30,8 +32,6 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MailRecipient extends BaseEntity {
 
-    public enum SendResult { PENDING, SUCCESS, FAILED }
-
     // 식별자 (자동 증가)
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -50,7 +50,7 @@ public class MailRecipient extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "recipient_group", length = 30)
-    private Mail.RecipientGroup recipientGroup;
+    private RecipientGroup recipientGroup;
 
     // 대기 / 성공 / 실패
     @Enumerated(EnumType.STRING)

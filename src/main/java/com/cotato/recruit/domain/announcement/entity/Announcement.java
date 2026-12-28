@@ -1,5 +1,7 @@
 package com.cotato.recruit.domain.announcement.entity;
 
+import com.cotato.recruit.domain.announcement.enums.PublishStatus;
+import com.cotato.recruit.domain.announcement.enums.ResultType;
 import com.cotato.recruit.global.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,9 +30,6 @@ import org.hibernate.type.SqlTypes;
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Announcement extends BaseEntity {
-
-    public enum ResultType { DOCUMENT_PASS, DOCUMENT_FAIL, FINAL_PASS, FINAL_WAITLIST, FINAL_FAIL }
-    public enum PublishStatus { DRAFT, PUBLISHED }
 
     // 식별자 (자동 증가)
     @Id

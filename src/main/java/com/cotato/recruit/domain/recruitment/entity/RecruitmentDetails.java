@@ -1,5 +1,7 @@
 package com.cotato.recruit.domain.recruitment.entity;
 
+import com.cotato.recruit.domain.recruitment.enums.Part;
+import com.cotato.recruit.domain.recruitment.enums.RecruitmentType;
 import com.cotato.recruit.global.exception.ErrorCode;
 import com.cotato.recruit.global.exception.RecruitException;
 import java.time.LocalDate;
@@ -16,7 +18,7 @@ import java.time.temporal.ChronoUnit;
 public record RecruitmentDetails(
         Integer generation,
         Part part,
-        Recruitment.RecruitmentType recruitmentType,
+        RecruitmentType recruitmentType,
         String title,
         String regularSession,
         String activityPeriod,
@@ -34,7 +36,7 @@ public record RecruitmentDetails(
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("MM.dd HH:mm");
 
     public RecruitmentDetails {
-        recruitmentType = recruitmentType == null ? Recruitment.RecruitmentType.REGULAR : recruitmentType;
+        recruitmentType = recruitmentType == null ? RecruitmentType.REGULAR : recruitmentType;
         title = blankToNull(title);
         regularSession = blankToNull(regularSession);
         activityPeriod = blankToNull(activityPeriod);
@@ -97,7 +99,7 @@ public record RecruitmentDetails(
         }
     }
 
-    private static LocalDateTime koreanTime(LocalDateTime utc) {
+    static LocalDateTime koreanTime(LocalDateTime utc) {
         return utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(KOREA).toLocalDateTime();
     }
 

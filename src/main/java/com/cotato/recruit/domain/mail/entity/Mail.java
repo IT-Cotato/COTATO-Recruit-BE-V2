@@ -1,5 +1,6 @@
 package com.cotato.recruit.domain.mail.entity;
 
+import com.cotato.recruit.domain.mail.enums.MailStatus;
 import com.cotato.recruit.global.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -26,9 +27,6 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "mails")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Mail extends BaseEntity {
-
-    public enum MailStatus { SCHEDULED, SENDING, SENT, CANCELED }
-    public enum RecipientGroup { PRE_SUBSCRIBER, APPLICANT, DOCUMENT_PASS, FINAL_PASS }
 
     // 식별자 (자동 증가)
     @Id

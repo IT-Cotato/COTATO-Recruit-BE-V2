@@ -1,6 +1,6 @@
 package com.cotato.recruit.domain.form.entity;
 
-import com.cotato.recruit.domain.recruitment.entity.Part;
+import com.cotato.recruit.domain.recruitment.enums.Part;
 import com.cotato.recruit.global.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

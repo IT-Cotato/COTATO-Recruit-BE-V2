@@ -2,9 +2,14 @@ package com.cotato.recruit.api.admin.recruitment.controller;
 
 import com.cotato.recruit.api.admin.recruitment.dto.CreateRecruitmentRequest;
 import com.cotato.recruit.api.admin.recruitment.dto.CreateRecruitmentResponse;
+import com.cotato.recruit.api.admin.recruitment.dto.RecruitmentDetailResponse;
+import com.cotato.recruit.api.admin.recruitment.dto.RecruitmentListResponse;
 import com.cotato.recruit.domain.auth.security.MemberPrincipal;
 import com.cotato.recruit.domain.member.entity.Member;
 import com.cotato.recruit.domain.member.service.MemberLoginService;
+import com.cotato.recruit.domain.recruitment.enums.Part;
+import com.cotato.recruit.domain.recruitment.enums.RecruitmentStatus;
+import com.cotato.recruit.domain.recruitment.service.RecruitmentQueryService;
 import com.cotato.recruit.domain.recruitment.service.RecruitmentService;
 import com.cotato.recruit.global.common.response.ApiResponse;
 import com.cotato.recruit.global.common.response.ErrorResponse;
@@ -19,9 +24,12 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 운영진의 모집 공고 관리 API. 요청을 서비스 입력으로 바꾸기만 하고 업무 규칙은 갖지 않는다. */
@@ -32,6 +40,61 @@ public class AdminRecruitmentController {
 
     private final RecruitmentService recruitments;
     private final MemberLoginService memberLoginService;
+    private final RecruitmentQueryService recruitmentQueries;
+
+    @Operation(tags = "모집 공고 관리", summary = "모집 공고 목록 조회 및 상태별 집계", operationId = "listRecruitments",
+            description = """
+                    활성 ADMIN과 MASTER만 조회한다. 지정한 조건을 모두 만족하는 공고를 파트 순, 같은 파트는 등록 순으로 반환한다.
+                    페이지를 나누지 않는다. 집계는 검색·필터와 무관하며 삭제한 공고는 제외한다.
+                    추가 모집 안내에는 generation과 part 조건을 함께 사용한다.
+                    """, security = @SecurityRequirement(name = "sessionCookie"))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "전체 집계와 조건에 맞는 공고",
+            useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "COMMON-001 · 잘못된 조회 조건",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "AUTH-001 · 로그인 필요",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
+            description = "AUTH-002 · 운영진 권한 필요, AUTH-004 · 이용 제한",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @GetMapping
+    public ResponseEntity<ApiResponse<RecruitmentListResponse>> list(
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal,
+            @Parameter(description = "지원 파트") @RequestParam(required = false) Part part,
+            @Parameter(description = "DRAFT 임시저장, SCHEDULED 모집 예정, OPEN 모집 중, CLOSED 모집 마감")
+            @RequestParam(required = false) RecruitmentStatus status,
+            @Parameter(description = "기수") @RequestParam(required = false) Integer generation,
+            @Parameter(description = "공고 제목 부분 검색. 대소문자를 구분하지 않는다.")
+            @RequestParam(defaultValue = "") String keyword) {
+        var condition = new RecruitmentQueryService.Condition(part, status, generation, keyword);
+        var result = recruitmentQueries.list(currentMember(principal), condition);
+        return ResponseUtils.ok(RecruitmentListResponse.from(result));
+    }
+
+    @Operation(tags = "모집 공고 관리", summary = "모집 공고 상세 조회", operationId = "getRecruitment",
+            description = """
+                    활성 ADMIN과 MASTER만 조회한다. 수정 화면에 채울 입력값과 조회 시점의 모집 상태를 반환한다.
+                    임시저장 공고는 입력값이 비어 있을 수 있다. 삭제한 공고는 없는 공고로 처리한다.
+                    """, security = @SecurityRequirement(name = "sessionCookie"))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "공고 상세",
+            useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "COMMON-001 · 잘못된 공고 ID",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "AUTH-001 · 로그인 필요",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
+            description = "AUTH-002 · 운영진 권한 필요, AUTH-004 · 이용 제한",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+            description = "RECRUITMENT-003 · 없는 공고",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @GetMapping("/{recruitmentId}")
+    public ResponseEntity<ApiResponse<RecruitmentDetailResponse>> detail(
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal,
+            @PathVariable long recruitmentId) {
+        var view = recruitmentQueries.detail(currentMember(principal), recruitmentId);
+        return ResponseUtils.ok(RecruitmentDetailResponse.from(view));
+    }
 
     @Operation(tags = "모집 공고 관리", summary = "모집 공고 등록 및 임시저장", operationId = "createRecruitment",
             description = """

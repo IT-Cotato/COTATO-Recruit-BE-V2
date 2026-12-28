@@ -1,9 +1,9 @@
 package com.cotato.recruit.api.admin.recruitment.dto;
 
-import com.cotato.recruit.domain.recruitment.entity.Part;
-import com.cotato.recruit.domain.recruitment.entity.Recruitment.PublishStatus;
-import com.cotato.recruit.domain.recruitment.entity.Recruitment.RecruitmentType;
 import com.cotato.recruit.domain.recruitment.entity.RecruitmentDetails;
+import com.cotato.recruit.domain.recruitment.enums.Part;
+import com.cotato.recruit.domain.recruitment.enums.PublishStatus;
+import com.cotato.recruit.domain.recruitment.enums.RecruitmentType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
