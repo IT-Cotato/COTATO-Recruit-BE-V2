@@ -29,6 +29,7 @@ PR 별로 무엇을, 왜, 어떻게 했는지 정리한 문서다. 파일 이름
 | [07-exception-response.md](backend/07-exception-response.md) | #7 · #8 | 예외 응답 버그 2건 |
 | [56-domain-entities.md](backend/56-domain-entities.md) | #56 · #57 | 도메인 엔터티 17개, 테이블 생성 |
 | [60-recruitment-create.md](backend/60-recruitment-create.md) | #60 · #61 | 모집 공고 등록·임시저장 API |
+| [62-recruitment-query.md](backend/62-recruitment-query.md) | #62 · #63 | 모집 공고 목록·상세 조회 API |
 
 팀원이 올린 HTTPS 첫 연결(#22)과 Google 로그인(#25)은 여기에 정리하지 않았다. 로그인은 [google-login.md](../auth/google-login.md) 에 있다.
 
