@@ -92,4 +92,11 @@ public class SwaggerConfig {
                 })
                 .build();
     }
+
+    @Bean
+    public GroupedOpenApi faqApi() {
+        return GroupedOpenApi.builder().group("faqs").displayName("FAQ")
+                .pathsToMatch("/api/faqs")
+                .build();
+    }
 }
