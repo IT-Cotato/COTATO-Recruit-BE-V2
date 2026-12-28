@@ -15,7 +15,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.cotato.recruit.domain.recruitment.entity.Recruitment.PublishStatus;
+import com.cotato.recruit.domain.recruitment.enums.Part;
+import com.cotato.recruit.domain.recruitment.enums.PublishStatus;
+import com.cotato.recruit.domain.recruitment.enums.RecruitmentType;
 import com.cotato.recruit.global.exception.ErrorCode;
 import com.cotato.recruit.global.exception.RecruitException;
 import java.time.LocalDate;
@@ -98,7 +100,7 @@ class RecruitmentDetailsTest {
 
         // Then
         assertThat(draft.getPublishStatus()).isEqualTo(PublishStatus.DRAFT);
-        assertThat(draft.getRecruitmentType()).isEqualTo(Recruitment.RecruitmentType.REGULAR);
+        assertThat(draft.getRecruitmentType()).isEqualTo(RecruitmentType.REGULAR);
         assertThat(draft.getTitle()).isNull();
         assertThat(draft.getCreatedBy()).isOne();
         assertThat(draft.getUpdatedBy()).isOne();

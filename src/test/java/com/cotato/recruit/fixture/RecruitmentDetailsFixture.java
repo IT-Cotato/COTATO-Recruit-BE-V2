@@ -1,7 +1,7 @@
 package com.cotato.recruit.fixture;
 
-import com.cotato.recruit.domain.recruitment.entity.Part;
 import com.cotato.recruit.domain.recruitment.entity.RecruitmentDetails;
+import com.cotato.recruit.domain.recruitment.enums.Part;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
