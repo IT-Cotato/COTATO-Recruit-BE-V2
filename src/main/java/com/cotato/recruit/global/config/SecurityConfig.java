@@ -99,6 +99,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/admin/members",
                                 "/api/admin/members/role-histories").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/admin/members/{memberId}/role").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/admin/recruitments").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
                         // 모집·관리자 API는 각 기능에서 인가 규칙을 추가하기 전까지 닫아 둔다.
                         .anyRequest().denyAll())

@@ -29,6 +29,7 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
             "/api/admin/members, GET, Authorization",
             "/api/admin/members/role-histories, GET, Authorization",
             "/api/admin/members/1/role, PATCH, Authorization",
+            "/api/admin/recruitments, POST, X-CSRF-TOKEN",
             "/api/auth/refresh, POST, X-CSRF-TOKEN",
             "/api/auth/logout, POST, X-CSRF-TOKEN"
     })
@@ -64,6 +65,7 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
             "/api/admin/members/role-histories/1, GET, Authorization",
             "/api/admin/members/1, GET, Authorization",
             "/api/admin/members/1/role, PUT, Authorization",
+            "/api/admin/recruitments, DELETE, Authorization",
             "/api/admin/members/1/role, PATCH, X-Unapproved",
             "/api/admin/members/1/role/extra, PATCH, X-CSRF-TOKEN",
             "/oauth2/authorization/google, GET, Content-Type"

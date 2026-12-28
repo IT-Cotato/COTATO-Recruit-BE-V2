@@ -36,7 +36,11 @@ public enum ErrorCode {
     MEMBER_SELF_ROLE_CHANGE(HttpStatus.FORBIDDEN, "MEMBER-002", "본인의 권한은 변경할 수 없습니다."),
     MEMBER_MASTER_PROTECTED(HttpStatus.FORBIDDEN, "MEMBER-003", "마스터의 권한은 변경할 수 없습니다."),
     MEMBER_ROLE_CONFLICT(HttpStatus.CONFLICT, "MEMBER-004", "권한이 이미 변경되었습니다. 목록을 다시 조회하세요."),
-    MEMBER_BLOCKED_GRANT(HttpStatus.CONFLICT, "MEMBER-005", "이용이 제한된 회원에게 운영진 권한을 부여할 수 없습니다.");
+    MEMBER_BLOCKED_GRANT(HttpStatus.CONFLICT, "MEMBER-005", "이용이 제한된 회원에게 운영진 권한을 부여할 수 없습니다."),
+
+    // RECRUITMENT
+    RECRUITMENT_REQUIRED_VALUE(HttpStatus.BAD_REQUEST, "RECRUITMENT-001", "공개에 필요한 항목을 입력해 주세요."),
+    RECRUITMENT_INVALID_SCHEDULE(HttpStatus.BAD_REQUEST, "RECRUITMENT-002", "모집 일정을 확인해 주세요.");
 
     private final HttpStatus httpStatus;
     private final String code;

@@ -38,6 +38,7 @@ public class AuthOpenApi implements OpenApiCustomizer {
     private static final String ADMIN_MEMBERS = "/api/admin/members";
     private static final String MEMBER_ROLE = ADMIN_MEMBERS + "/{memberId}/role";
     private static final String ROLE_HISTORIES = ADMIN_MEMBERS + "/role-histories";
+    private static final String ADMIN_RECRUITMENTS = "/api/admin/recruitments";
     private final LoginRedirectPolicy redirectPolicy;
 
     @Override
@@ -56,11 +57,11 @@ public class AuthOpenApi implements OpenApiCustomizer {
 
     public void customiseMember(OpenAPI api) {
         if (!usesBearer(api)) return;
-        for (String path : List.of(ME, ADMIN_MEMBERS, MEMBER_ROLE, ROLE_HISTORIES)) {
+        for (String path : List.of(ME, ADMIN_MEMBERS, MEMBER_ROLE, ROLE_HISTORIES, ADMIN_RECRUITMENTS)) {
             if (!api.getPaths().containsKey(path)) continue;
             var item = api.getPaths().get(path);
-            boolean patch = MEMBER_ROLE.equals(path);
-            var operation = patch ? item.getPatch() : item.getGet();
+            String method = MEMBER_ROLE.equals(path) ? "PATCH" : ADMIN_RECRUITMENTS.equals(path) ? "POST" : "GET";
+            var operation = item.readOperationsMap().get(PathItem.HttpMethod.valueOf(method));
             operation.setSecurity(List.of(new SecurityRequirement().addList("bearerAuth")));
             if (ME.equals(path)) {
                 operation.setDescription("Bearer Access Token으로 현재 로그인과 회원 상태를 확인한다. AUTH-006일 때만 한 번 재발급한다.");
@@ -68,7 +69,7 @@ public class AuthOpenApi implements OpenApiCustomizer {
             operation.getResponses().get("401")
                     .setDescription("AUTH-001 로그인 필요, AUTH-006 만료, AUTH-007 무효, AUTH-010 종료");
             operation.getResponses().addApiResponse("503",
-                    error(api, ErrorCode.AUTH_STORE_UNAVAILABLE, patch ? "PATCH" : "GET", path));
+                    error(api, ErrorCode.AUTH_STORE_UNAVAILABLE, method, path));
         }
     }
 
