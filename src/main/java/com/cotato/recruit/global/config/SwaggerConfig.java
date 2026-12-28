@@ -5,8 +5,10 @@ import com.cotato.recruit.domain.auth.security.JwtCookies;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import java.util.List;
 import java.util.Optional;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Value;
@@ -75,6 +77,19 @@ public class SwaggerConfig {
         return GroupedOpenApi.builder().group("admin-members").displayName("관리자 · 회원")
                 .pathsToMatch("/api/admin/members", "/api/admin/members/**")
                 .addOpenApiCustomizer(securityEndpoints::customiseMember)
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi adminFaqApi() {
+        return GroupedOpenApi.builder().group("admin-faqs").displayName("관리자 · FAQ")
+                .pathsToMatch("/api/admin/faq-categories", "/api/admin/faq-categories/**")
+                .addOpenApiCustomizer(api -> {
+                    String scheme = api.getComponents().getSecuritySchemes().containsKey("bearerAuth")
+                            ? "bearerAuth" : "sessionCookie";
+                    api.getPaths().values().forEach(path -> path.readOperations().forEach(operation ->
+                            operation.setSecurity(List.of(new SecurityRequirement().addList(scheme)))));
+                })
                 .build();
     }
 }
