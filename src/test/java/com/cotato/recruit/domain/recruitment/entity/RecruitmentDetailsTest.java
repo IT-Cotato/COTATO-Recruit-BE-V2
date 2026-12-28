@@ -59,6 +59,17 @@ class RecruitmentDetailsTest {
     }
 
     @Test
+    @DisplayName("DB 에 저장되는 마이크로초까지 같은 접수 시작과 마감은 거절한다")
+    void publishingComparesTimesAtStoredPrecision() {
+        // Given: 차이가 100 나노초라 DATETIME(6) 에는 같은 값으로 저장된다.
+        var start = END.plusNanos(100);
+        var end = END.plusNanos(200);
+
+        // When / Then
+        assertOutOfOrder(schedule(start, end, DOCUMENT, INTERVIEW_START, INTERVIEW_END, FINAL), NOW, "서류 접수 마감은");
+    }
+
+    @Test
     @DisplayName("면접 날짜는 발표 일시의 한국 날짜와 비교한다")
     void interviewDatesAreComparedWithKoreanAnnouncementDates() {
         // Given: 01-20 15:00 UTC 는 한국 01-21 00:00 이므로 면접은 01-22 부터 가능하다.
