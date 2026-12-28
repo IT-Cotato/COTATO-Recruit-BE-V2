@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 
 /**
  * 운영진이 공고에 적는 입력값 묶음과 공개할 수 있는지의 검사. 일시는 UTC, 면접 날짜는 한국 날짜다.
@@ -39,6 +40,11 @@ public record RecruitmentDetails(
         activityPeriod = blankToNull(activityPeriod);
         // 본문은 편집기가 만든 HTML 이라 앞뒤를 다듬지 않는다.
         content = content == null || content.isBlank() ? null : content;
+        // DB(DATETIME(6))에 저장되는 값 그대로 순서를 비교해야 하므로 마이크로초 아래를 버린다.
+        applicationStartAt = toStoredPrecision(applicationStartAt);
+        applicationEndAt = toStoredPrecision(applicationEndAt);
+        documentResultAt = toStoredPrecision(documentResultAt);
+        finalResultAt = toStoredPrecision(finalResultAt);
     }
 
     /** 필수값과 일정 순서를 확인한다. 처음으로 어긋난 항목 하나를 알려 준다. */
@@ -73,6 +79,10 @@ public record RecruitmentDetails(
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private static LocalDateTime toStoredPrecision(LocalDateTime value) {
+        return value == null ? null : value.truncatedTo(ChronoUnit.MICROS);
     }
 
     private static void require(Object value, String message) {
