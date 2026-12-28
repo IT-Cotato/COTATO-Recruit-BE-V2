@@ -3,6 +3,7 @@ package com.cotato.recruit.domain.recruitment.service;
 import com.cotato.recruit.domain.member.entity.Member;
 import com.cotato.recruit.domain.recruitment.entity.Recruitment;
 import com.cotato.recruit.domain.recruitment.entity.RecruitmentDetails;
+import com.cotato.recruit.domain.recruitment.enums.PublishStatus;
 import com.cotato.recruit.domain.recruitment.repository.RecruitmentRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -22,7 +23,7 @@ public class RecruitmentService {
     private final Clock clock;
 
     @Transactional
-    public Recruitment create(Member actor, RecruitmentDetails details, Recruitment.PublishStatus publishStatus) {
+    public Recruitment create(Member actor, RecruitmentDetails details, PublishStatus publishStatus) {
         actor.requireOperator();
         return recruitments.save(Recruitment.create(details, publishStatus, actor.getId(), LocalDateTime.now(clock)));
     }

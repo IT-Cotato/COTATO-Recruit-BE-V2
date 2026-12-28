@@ -1,7 +1,9 @@
 package com.cotato.recruit.api.admin.recruitment.dto;
 
-import com.cotato.recruit.domain.recruitment.entity.Part;
-import com.cotato.recruit.domain.recruitment.entity.Recruitment;
+import com.cotato.recruit.domain.recruitment.enums.Part;
+import com.cotato.recruit.domain.recruitment.enums.PublishStatus;
+import com.cotato.recruit.domain.recruitment.enums.RecruitmentStatus;
+import com.cotato.recruit.domain.recruitment.enums.RecruitmentType;
 import com.cotato.recruit.domain.recruitment.service.RecruitmentQueryService;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
@@ -20,10 +22,10 @@ public record RecruitmentListResponse(
             @Schema(description = "문자열 공고 ID", example = "1") String recruitmentId,
             @Schema(description = "기수", example = "15") Integer generation,
             @Schema(description = "지원 파트") Part part,
-            @Schema(description = "모집 구분") Recruitment.RecruitmentType recruitmentType,
+            @Schema(description = "모집 구분") RecruitmentType recruitmentType,
             @Schema(description = "공고 제목") String title,
-            @Schema(description = "게시 설정") Recruitment.PublishStatus publishStatus,
-            @Schema(description = "조회 시점의 모집 상태") Recruitment.RecruitmentStatus status,
+            @Schema(description = "게시 설정") PublishStatus publishStatus,
+            @Schema(description = "조회 시점의 모집 상태") RecruitmentStatus status,
             @Schema(description = "모집 중일 때 접수 마감까지 남은 날 수(한국 날짜 기준)", example = "20") Long daysLeft,
             @Schema(description = "조기 마감한 공고인지") boolean closedEarly,
             @Schema(description = "서류 접수 마감(UTC)") OffsetDateTime applicationEndAt,

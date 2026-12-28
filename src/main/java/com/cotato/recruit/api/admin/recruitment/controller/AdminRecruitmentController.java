@@ -7,8 +7,8 @@ import com.cotato.recruit.api.admin.recruitment.dto.RecruitmentListResponse;
 import com.cotato.recruit.domain.auth.security.MemberPrincipal;
 import com.cotato.recruit.domain.member.entity.Member;
 import com.cotato.recruit.domain.member.service.MemberLoginService;
-import com.cotato.recruit.domain.recruitment.entity.Part;
-import com.cotato.recruit.domain.recruitment.entity.Recruitment;
+import com.cotato.recruit.domain.recruitment.enums.Part;
+import com.cotato.recruit.domain.recruitment.enums.RecruitmentStatus;
 import com.cotato.recruit.domain.recruitment.service.RecruitmentQueryService;
 import com.cotato.recruit.domain.recruitment.service.RecruitmentService;
 import com.cotato.recruit.global.common.response.ApiResponse;
@@ -62,7 +62,7 @@ public class AdminRecruitmentController {
             @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal,
             @Parameter(description = "지원 파트") @RequestParam(required = false) Part part,
             @Parameter(description = "DRAFT 임시저장, SCHEDULED 모집 예정, OPEN 모집 중, CLOSED 모집 마감")
-            @RequestParam(required = false) Recruitment.RecruitmentStatus status,
+            @RequestParam(required = false) RecruitmentStatus status,
             @Parameter(description = "기수") @RequestParam(required = false) Integer generation,
             @Parameter(description = "공고 제목 부분 검색. 대소문자를 구분하지 않는다.")
             @RequestParam(defaultValue = "") String keyword) {

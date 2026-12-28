@@ -1,5 +1,6 @@
 package com.cotato.recruit.domain.review.entity;
 
+import com.cotato.recruit.domain.review.enums.ScreeningStage;
 import com.cotato.recruit.global.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

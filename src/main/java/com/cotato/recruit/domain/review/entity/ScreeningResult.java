@@ -1,5 +1,7 @@
 package com.cotato.recruit.domain.review.entity;
 
+import com.cotato.recruit.domain.review.enums.ScreeningDecision;
+import com.cotato.recruit.domain.review.enums.ScreeningStage;
 import com.cotato.recruit.global.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,8 +30,6 @@ import org.hibernate.type.SqlTypes;
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ScreeningResult extends BaseEntity {
-
-    public enum ScreeningDecision { UNREVIEWED, PASS, FAIL, WAITLIST, HOLD }
 
     // 식별자 (자동 증가)
     @Id

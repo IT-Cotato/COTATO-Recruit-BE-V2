@@ -1,11 +1,11 @@
 package com.cotato.recruit.domain.recruitment.service;
 
-import com.cotato.recruit.domain.application.entity.Application;
+import com.cotato.recruit.domain.application.enums.ApplicationStatus;
 import com.cotato.recruit.domain.member.entity.Member;
 import com.cotato.recruit.domain.member.repository.MemberRepository;
-import com.cotato.recruit.domain.recruitment.entity.Part;
 import com.cotato.recruit.domain.recruitment.entity.Recruitment;
-import com.cotato.recruit.domain.recruitment.entity.Recruitment.RecruitmentStatus;
+import com.cotato.recruit.domain.recruitment.enums.Part;
+import com.cotato.recruit.domain.recruitment.enums.RecruitmentStatus;
 import com.cotato.recruit.domain.recruitment.repository.ApplicantCountRepository;
 import com.cotato.recruit.domain.recruitment.repository.RecruitmentRepository;
 import com.cotato.recruit.global.exception.ErrorCode;
@@ -93,7 +93,7 @@ public class RecruitmentQueryService {
     // 지원자 수와 이름은 공고마다 조회하지 않고 한 번씩 모아 읽는다.
     private List<View> views(List<Recruitment> targets, LocalDateTime now) {
         Map<Long, Long> applicants = applicantCounts
-                .countByRecruitment(Application.ApplicationStatus.SUBMITTED,
+                .countByRecruitment(ApplicationStatus.SUBMITTED,
                         targets.stream().map(Recruitment::getId).toList())
                 .stream()
                 .collect(Collectors.toMap(ApplicantCountRepository.Count::getRecruitmentId,

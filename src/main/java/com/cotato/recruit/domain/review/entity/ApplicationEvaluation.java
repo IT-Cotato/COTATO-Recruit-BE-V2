@@ -1,5 +1,6 @@
 package com.cotato.recruit.domain.review.entity;
 
+import com.cotato.recruit.domain.review.enums.EvaluationDecision;
 import com.cotato.recruit.global.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -27,8 +28,6 @@ import org.hibernate.type.SqlTypes;
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ApplicationEvaluation extends BaseEntity {
-
-    public enum EvaluationDecision { UNREVIEWED, PASS, FAIL, HOLD }
 
     // 식별자 (자동 증가)
     @Id

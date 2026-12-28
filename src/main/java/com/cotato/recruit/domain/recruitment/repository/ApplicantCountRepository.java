@@ -1,6 +1,7 @@
 package com.cotato.recruit.domain.recruitment.repository;
 
 import com.cotato.recruit.domain.application.entity.Application;
+import com.cotato.recruit.domain.application.enums.ApplicationStatus;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.Query;
@@ -24,6 +25,6 @@ public interface ApplicantCountRepository extends Repository<Application, Long> 
             where a.status = :status and a.recruitmentId in :recruitmentIds
             group by a.recruitmentId
             """)
-    List<Count> countByRecruitment(@Param("status") Application.ApplicationStatus status,
+    List<Count> countByRecruitment(@Param("status") ApplicationStatus status,
             @Param("recruitmentIds") Collection<Long> recruitmentIds);
 }

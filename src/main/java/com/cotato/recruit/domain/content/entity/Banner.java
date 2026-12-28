@@ -1,5 +1,6 @@
 package com.cotato.recruit.domain.content.entity;
 
+import com.cotato.recruit.domain.content.enums.BannerType;
 import com.cotato.recruit.global.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -23,8 +24,6 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "banners")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Banner extends BaseEntity {
-
-    public enum BannerType { LOGIN, MYPAGE, HOME }
 
     // 식별자 (자동 증가)
     @Id

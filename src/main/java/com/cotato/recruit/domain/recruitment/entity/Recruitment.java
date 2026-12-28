@@ -1,5 +1,9 @@
 package com.cotato.recruit.domain.recruitment.entity;
 
+import com.cotato.recruit.domain.recruitment.enums.Part;
+import com.cotato.recruit.domain.recruitment.enums.PublishStatus;
+import com.cotato.recruit.domain.recruitment.enums.RecruitmentStatus;
+import com.cotato.recruit.domain.recruitment.enums.RecruitmentType;
 import com.cotato.recruit.global.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -29,11 +33,6 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "recruitments")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Recruitment extends BaseEntity {
-
-    public enum RecruitmentType { REGULAR, ADDITIONAL }
-    public enum PublishStatus { DRAFT, PUBLISHED }
-    /** 조회 시점에 계산하는 모집 상태. DB 에 저장하지 않는다. */
-    public enum RecruitmentStatus { DRAFT, SCHEDULED, OPEN, CLOSED }
 
     // 식별자 (자동 증가)
     @Id
