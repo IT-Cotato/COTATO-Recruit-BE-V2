@@ -16,16 +16,18 @@
 
 | 패키지 (`domain/`) | 엔터티 | 담는 것 |
 |---|---|---|
-| `recruitment` | `Recruitment`, `RecruitmentSchedule`, `Part` | 모집 공고, 추가 일정, 파트 |
+| `recruitment` | `Recruitment`, `RecruitmentSchedule` | 모집 공고, 추가 일정 |
 | `form` | `ApplicationForm` | 파트별 지원서 양식의 버전 |
 | `application` | `Application` | 지원자가 쓴 지원서 |
-| `review` | `ApplicationEvaluation`, `ScreeningResult`, `ScreeningCompletion`, `ScreeningStage` | 개인 평가, 합격 여부, 심사 완료 |
+| `review` | `ApplicationEvaluation`, `ScreeningResult`, `ScreeningCompletion` | 개인 평가, 합격 여부, 심사 완료 |
 | `announcement` | `Announcement` | 결과별 발표 문구 |
 | `content` | `FaqCategory`, `Faq`, `Banner`, `ContactLink` | 화면 콘텐츠 |
 | `mail` | `MailTemplate`, `Mail`, `MailRecipient`, `PreSubscriber` | 템플릿, 발송, 받는 사람, 사전 알림 |
 | `file` | `StoredFile` | 업로드한 파일의 위치와 속성 |
 
 모든 필드에 뜻을 `//` 주석으로 적었다.
+
+enum 14개는 각 도메인의 `enums` 패키지에 파일로 두고, 값마다 한국어 뜻을 `description` 으로 갖는다. DB 와 API 값은 enum 이름 그대로다. 처음에는 대부분 엔터티 안에 선언했다가 옮겼다.
 
 ## 설계 결정
 
