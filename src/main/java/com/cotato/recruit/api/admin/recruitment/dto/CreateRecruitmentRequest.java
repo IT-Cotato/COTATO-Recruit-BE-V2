@@ -47,7 +47,7 @@ public record CreateRecruitmentRequest(
                 interviewEndDate, utc(finalResultAt));
     }
 
-    private static LocalDateTime utc(OffsetDateTime value) {
+    static LocalDateTime utc(OffsetDateTime value) {
         return value == null ? null : value.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 }

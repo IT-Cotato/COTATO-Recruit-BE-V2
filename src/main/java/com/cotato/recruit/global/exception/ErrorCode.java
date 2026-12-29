@@ -41,7 +41,9 @@ public enum ErrorCode {
     // RECRUITMENT
     RECRUITMENT_REQUIRED_VALUE(HttpStatus.BAD_REQUEST, "RECRUITMENT-001", "공개에 필요한 항목을 입력해 주세요."),
     RECRUITMENT_INVALID_SCHEDULE(HttpStatus.BAD_REQUEST, "RECRUITMENT-002", "모집 일정을 확인해 주세요."),
-    RECRUITMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "RECRUITMENT-003", "모집 공고를 찾을 수 없습니다.");
+    RECRUITMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "RECRUITMENT-003", "모집 공고를 찾을 수 없습니다."),
+    RECRUITMENT_NOT_ALLOWED(HttpStatus.CONFLICT, "RECRUITMENT-004", "지금 상태에서는 할 수 없는 작업입니다."),
+    RECRUITMENT_CONFLICT(HttpStatus.CONFLICT, "RECRUITMENT-005", "다른 운영진이 먼저 수정했습니다. 다시 불러온 뒤 저장해 주세요.");
 
     private final HttpStatus httpStatus;
     private final String code;

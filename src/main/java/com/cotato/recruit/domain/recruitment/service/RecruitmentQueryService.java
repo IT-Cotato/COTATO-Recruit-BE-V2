@@ -53,7 +53,10 @@ public class RecruitmentQueryService {
 
     public record ListResult(Summary summary, List<View> views) {}
 
-    // 건수, 목록, 지원자 수를 같은 MySQL 스냅샷에서 읽는다.
+    /**
+     * 상태별 건수와 조건에 맞는 공고 목록을 조회한다.
+     * 건수, 목록, 지원자 수는 같은 MySQL 스냅샷에서 읽는다.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ListResult list(Member actor, Condition condition) {
         actor.requireOperator();
@@ -71,6 +74,9 @@ public class RecruitmentQueryService {
         return new ListResult(summarize(all, now), views(matched, now));
     }
 
+    /**
+     * 공고 하나를 상세 조회한다. 없거나 삭제한 공고는 404 다.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public View detail(Member actor, long recruitmentId) {
         actor.requireOperator();

@@ -4,6 +4,7 @@ import com.cotato.recruit.api.admin.recruitment.dto.CreateRecruitmentRequest;
 import com.cotato.recruit.api.admin.recruitment.dto.CreateRecruitmentResponse;
 import com.cotato.recruit.api.admin.recruitment.dto.RecruitmentDetailResponse;
 import com.cotato.recruit.api.admin.recruitment.dto.RecruitmentListResponse;
+import com.cotato.recruit.api.admin.recruitment.dto.UpdateRecruitmentRequest;
 import com.cotato.recruit.domain.auth.security.MemberPrincipal;
 import com.cotato.recruit.domain.member.entity.Member;
 import com.cotato.recruit.domain.member.service.MemberLoginService;
@@ -24,9 +25,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -122,6 +125,135 @@ public class AdminRecruitmentController {
             @Valid @RequestBody CreateRecruitmentRequest request) {
         var recruitment = recruitments.create(currentMember(principal), request.toDetails(), request.publishStatus());
         return ResponseUtils.created(CreateRecruitmentResponse.from(recruitment));
+    }
+
+    @Operation(tags = "모집 공고 관리", summary = "모집 공고 수정", operationId = "updateRecruitment",
+            description = """
+                    활성 ADMIN과 MASTER가 공고의 전체 값을 고친다. version은 상세 조회에서 받은 값을 보낸다.
+                    공개한 공고는 기수, 지원 파트, 모집 구분을 바꿀 수 없고 DRAFT로 되돌릴 수 없다.
+                    공개할 때의 검사는 등록과 같다. 이미 공개한 공고는 접수 마감을 바꿀 때만 마감이 현재 이후인지 확인한다.
+                    조기 마감한 공고는 수정해도 계속 마감이다.
+                    """, security = @SecurityRequirement(name = "sessionCookie"),
+            parameters = @Parameter(name = "X-CSRF-TOKEN", in = ParameterIn.HEADER, required = true,
+                    description = "로그인 후 GET /api/auth/csrf에서 받은 data.token", schema = @Schema(type = "string")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "수정한 공고",
+            useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+            description = "COMMON-001 입력 오류, RECRUITMENT-001 필수 항목 누락, RECRUITMENT-002 일정 순서 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "AUTH-001 · 로그인 필요",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
+            description = "AUTH-002 권한 부족, AUTH-004 이용 제한, AUTH-005 CSRF 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+            description = "RECRUITMENT-003 · 없는 공고",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409",
+            description = "RECRUITMENT-004 바꿀 수 없는 항목, RECRUITMENT-005 다른 운영진이 먼저 수정",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PutMapping("/{recruitmentId}")
+    public ResponseEntity<ApiResponse<RecruitmentDetailResponse>> update(
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal,
+            @PathVariable long recruitmentId, @Valid @RequestBody UpdateRecruitmentRequest request) {
+        var actor = currentMember(principal);
+        recruitments.update(actor, recruitmentId, request.version(), request.toDetails(), request.publishStatus());
+        return current(actor, recruitmentId);
+    }
+
+    @Operation(tags = "모집 공고 관리", summary = "모집 공고 삭제", operationId = "deleteRecruitment",
+            description = """
+                    활성 ADMIN과 MASTER가 공고를 삭제한다. 되돌리는 API는 없다.
+                    목록과 상세에서 사라지며 제출된 지원서는 보관한다. 확인 팝업의 지원자 수는 상세의 applicantCount를 쓴다.
+                    """, security = @SecurityRequirement(name = "sessionCookie"),
+            parameters = @Parameter(name = "X-CSRF-TOKEN", in = ParameterIn.HEADER, required = true,
+                    description = "로그인 후 GET /api/auth/csrf에서 받은 data.token", schema = @Schema(type = "string")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "삭제 완료. data는 없다.",
+            useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+            description = "COMMON-001 잘못된 공고 ID",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "AUTH-001 · 로그인 필요",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
+            description = "AUTH-002 권한 부족, AUTH-004 이용 제한, AUTH-005 CSRF 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+            description = "RECRUITMENT-003 · 없는 공고",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @DeleteMapping("/{recruitmentId}")
+    public ResponseEntity<ApiResponse<Void>> delete(
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal,
+            @PathVariable long recruitmentId) {
+        recruitments.delete(currentMember(principal), recruitmentId);
+        return ResponseUtils.ok(null);
+    }
+
+    @Operation(tags = "모집 공고 관리", summary = "모집 공고 조기 마감", operationId = "closeRecruitment",
+            description = """
+                    활성 ADMIN과 MASTER가 모집 중인 공고를 즉시 마감한다.
+                    """, security = @SecurityRequirement(name = "sessionCookie"),
+            parameters = @Parameter(name = "X-CSRF-TOKEN", in = ParameterIn.HEADER, required = true,
+                    description = "로그인 후 GET /api/auth/csrf에서 받은 data.token", schema = @Schema(type = "string")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "마감한 공고",
+            useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+            description = "COMMON-001 잘못된 공고 ID",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "AUTH-001 · 로그인 필요",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
+            description = "AUTH-002 권한 부족, AUTH-004 이용 제한, AUTH-005 CSRF 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+            description = "RECRUITMENT-003 · 없는 공고",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409",
+            description = "RECRUITMENT-004 모집 중이 아님",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PostMapping("/{recruitmentId}/close")
+    public ResponseEntity<ApiResponse<RecruitmentDetailResponse>> close(
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal,
+            @PathVariable long recruitmentId) {
+        var actor = currentMember(principal);
+        recruitments.closeEarly(actor, recruitmentId);
+        return current(actor, recruitmentId);
+    }
+
+    @Operation(tags = "모집 공고 관리", summary = "조기 마감한 공고 다시 모집", operationId = "reopenRecruitment",
+            description = """
+                    활성 ADMIN과 MASTER가 조기 마감을 취소한다. 서류 접수 마감 전이어야 한다.
+                    """, security = @SecurityRequirement(name = "sessionCookie"),
+            parameters = @Parameter(name = "X-CSRF-TOKEN", in = ParameterIn.HEADER, required = true,
+                    description = "로그인 후 GET /api/auth/csrf에서 받은 data.token", schema = @Schema(type = "string")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "다시 모집하는 공고",
+            useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+            description = "COMMON-001 잘못된 공고 ID",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "AUTH-001 · 로그인 필요",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
+            description = "AUTH-002 권한 부족, AUTH-004 이용 제한, AUTH-005 CSRF 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+            description = "RECRUITMENT-003 · 없는 공고",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409",
+            description = "RECRUITMENT-004 조기 마감이 아니거나 접수 마감이 지남",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @PostMapping("/{recruitmentId}/reopen")
+    public ResponseEntity<ApiResponse<RecruitmentDetailResponse>> reopen(
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal,
+            @PathVariable long recruitmentId) {
+        var actor = currentMember(principal);
+        recruitments.reopen(actor, recruitmentId);
+        return current(actor, recruitmentId);
+    }
+
+    // 바꾼 뒤의 상태와 새 version 을 화면이 다시 조회하지 않고 쓸 수 있게 돌려준다.
+    private ResponseEntity<ApiResponse<RecruitmentDetailResponse>> current(Member actor, long recruitmentId) {
+        return ResponseUtils.ok(RecruitmentDetailResponse.from(recruitmentQueries.detail(actor, recruitmentId)));
     }
 
     private Member currentMember(MemberPrincipal principal) {

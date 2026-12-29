@@ -31,7 +31,8 @@ public record RecruitmentDetailResponse(
         @Schema(description = "조회 시점의 모집 상태") RecruitmentStatus status,
         @Schema(description = "모집 중일 때 접수 마감까지 남은 날 수") Long daysLeft,
         @Schema(description = "조기 마감한 공고인지") boolean closedEarly,
-        @Schema(description = "제출한 지원서 수") long applicantCount
+        @Schema(description = "제출한 지원서 수") long applicantCount,
+        @Schema(description = "수정할 때 함께 보내는 값", example = "0") long version
 ) {
 
     public static RecruitmentDetailResponse from(RecruitmentQueryService.View view) {
@@ -40,7 +41,7 @@ public record RecruitmentDetailResponse(
                 r.getRecruitmentType(), r.getTitle(), r.getRegularSession(), r.getActivityPeriod(), r.getContent(),
                 utc(r.getApplicationStartAt()), utc(r.getApplicationEndAt()), utc(r.getDocumentResultAt()),
                 r.getInterviewStartDate(), r.getInterviewEndDate(), utc(r.getFinalResultAt()), r.getPublishStatus(),
-                view.status(), view.daysLeft(), r.isClosedEarly(), view.applicantCount());
+                view.status(), view.daysLeft(), r.isClosedEarly(), view.applicantCount(), r.getVersion());
     }
 
     private static OffsetDateTime utc(LocalDateTime value) {
