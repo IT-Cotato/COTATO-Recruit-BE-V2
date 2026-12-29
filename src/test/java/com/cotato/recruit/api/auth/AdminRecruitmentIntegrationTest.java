@@ -135,7 +135,8 @@ class AdminRecruitmentIntegrationTest extends JwtHttpSupport {
         var spec = body(get("/v3/api-docs/admin-recruitments"));
 
         // Then
-        assertThat(spec.path("paths").propertyNames()).containsExactlyInAnyOrder(PATH, PATH + "/{recruitmentId}");
+        assertThat(spec.path("paths").propertyNames()).containsExactlyInAnyOrder(PATH, PATH + "/{recruitmentId}",
+                PATH + "/{recruitmentId}/close", PATH + "/{recruitmentId}/reopen");
         var operation = spec.path("paths").path(PATH).path("post");
         assertThat(operation.at("/security/0/bearerAuth").isArray()).isTrue();
         assertThat(operation.path("responses").propertyNames()).contains("201", "400", "401", "403", "503");

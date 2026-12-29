@@ -32,6 +32,10 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
             "/api/admin/recruitments, POST, X-CSRF-TOKEN",
             "/api/admin/recruitments, GET, Authorization",
             "/api/admin/recruitments/1, GET, Authorization",
+            "/api/admin/recruitments/1, PUT, X-CSRF-TOKEN",
+            "/api/admin/recruitments/1, DELETE, X-CSRF-TOKEN",
+            "/api/admin/recruitments/1/close, POST, X-CSRF-TOKEN",
+            "/api/admin/recruitments/1/reopen, POST, X-CSRF-TOKEN",
             "/api/auth/refresh, POST, X-CSRF-TOKEN",
             "/api/auth/logout, POST, X-CSRF-TOKEN"
     })
@@ -40,7 +44,11 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
         assertThat(response.statusCode()).isEqualTo(200);
         assertAllowed(response, LOCAL);
         // 한 경로가 메서드 두 개를 받으면 preflight 응답에는 둘 다 적힌다.
-        String allowed = "/api/admin/recruitments".equals(path) ? "GET,POST" : method;
+        String allowed = switch (path) {
+            case "/api/admin/recruitments" -> "GET,POST";
+            case "/api/admin/recruitments/1" -> "GET,PUT,DELETE";
+            default -> method;
+        };
         assertThat(response.headers().firstValue("Access-Control-Allow-Methods")).contains(allowed);
         assertThat(response.headers().firstValue("Access-Control-Allow-Headers").orElseThrow())
                 .containsIgnoringCase(header);
@@ -70,7 +78,8 @@ class JwtLocalCorsIntegrationTest extends JwtHttpSupport {
             "/api/admin/members/1, GET, Authorization",
             "/api/admin/members/1/role, PUT, Authorization",
             "/api/admin/recruitments, DELETE, Authorization",
-            "/api/admin/recruitments/1, DELETE, Authorization",
+            "/api/admin/recruitments/1, PATCH, Authorization",
+            "/api/admin/recruitments/1/close, DELETE, Authorization",
             "/api/admin/recruitments/1/extra, GET, Authorization",
             "/api/admin/members/1/role, PATCH, X-Unapproved",
             "/api/admin/members/1/role/extra, PATCH, X-CSRF-TOKEN",
