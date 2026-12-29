@@ -5,6 +5,8 @@ import com.cotato.recruit.domain.recruitment.enums.PublishStatus;
 import com.cotato.recruit.domain.recruitment.enums.RecruitmentStatus;
 import com.cotato.recruit.domain.recruitment.enums.RecruitmentType;
 import com.cotato.recruit.global.common.entity.BaseEntity;
+import com.cotato.recruit.global.exception.ErrorCode;
+import com.cotato.recruit.global.exception.RecruitException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -17,6 +19,7 @@ import jakarta.persistence.Version;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -136,6 +139,47 @@ public class Recruitment extends BaseEntity {
         return recruitment;
     }
 
+    /**
+     * 저장한 공고를 고친다. 지원서가 기수·파트를 복사해 가므로 공개한 공고는 기수·파트·모집 구분을 바꿀 수 없고,
+     * 임시저장으로 되돌릴 수도 없다. 이미 공개한 공고는 접수 마감을 바꿀 때만 마감을 현재 시각과 비교한다.
+     */
+    public void update(RecruitmentDetails details, PublishStatus newStatus, long memberId, LocalDateTime now) {
+        boolean published = publishStatus == PublishStatus.PUBLISHED;
+        if (published) {
+            requireAllowed(newStatus == PublishStatus.PUBLISHED, "공개한 공고는 비공개로 바꿀 수 없습니다.");
+            requireAllowed(Objects.equals(generation, details.generation()) && part == details.part()
+                    && recruitmentType == details.recruitmentType(), "공개한 공고는 기수, 지원 파트, 모집 구분을 바꿀 수 없습니다.");
+        }
+        if (newStatus == PublishStatus.PUBLISHED) {
+            details.requirePublishable(now,
+                    !published || !applicationEndAt.equals(details.applicationEndAt()));
+        }
+        apply(details);
+        publishStatus = newStatus;
+        updatedBy = memberId;
+    }
+
+    /** 접수 마감 전에 모집을 바로 닫는다. 모집 중인 공고만 가능하다. */
+    public void closeEarly(long memberId, LocalDateTime now) {
+        requireAllowed(statusAt(now) == RecruitmentStatus.OPEN, "모집 중인 공고만 마감할 수 있습니다.");
+        closedEarlyAt = now;
+        updatedBy = memberId;
+    }
+
+    /** 조기 마감을 취소한다. 접수 마감이 지났으면 공고 수정에서 마감 일시를 먼저 바꿔야 한다. */
+    public void reopen(long memberId, LocalDateTime now) {
+        requireAllowed(isClosedEarly(), "조기 마감한 공고만 다시 모집할 수 있습니다.");
+        requireAllowed(now.isBefore(applicationEndAt), "서류 접수 마감이 지났습니다. 공고 수정에서 마감 일시를 바꿔 주세요.");
+        closedEarlyAt = null;
+        updatedBy = memberId;
+    }
+
+    /** 삭제 시각만 남긴다. 제출된 지원서가 이 공고를 참조하므로 행은 지우지 않는다. */
+    public void delete(long memberId, LocalDateTime now) {
+        deletedAt = now;
+        updatedBy = memberId;
+    }
+
     /** 접수 시작 시각부터 모집 중이고, 마감 시각이 되면 마감이다. */
     public RecruitmentStatus statusAt(LocalDateTime now) {
         if (publishStatus == PublishStatus.DRAFT) {
@@ -162,6 +206,12 @@ public class Recruitment extends BaseEntity {
 
     public boolean isClosedEarly() {
         return closedEarlyAt != null;
+    }
+
+    private static void requireAllowed(boolean allowed, String message) {
+        if (!allowed) {
+            throw new RecruitException(ErrorCode.RECRUITMENT_NOT_ALLOWED, message);
+        }
     }
 
     private void apply(RecruitmentDetails details) {

@@ -2,6 +2,7 @@ package com.cotato.recruit.fixture;
 
 import com.cotato.recruit.domain.recruitment.entity.RecruitmentDetails;
 import com.cotato.recruit.domain.recruitment.enums.Part;
+import com.cotato.recruit.domain.recruitment.enums.RecruitmentType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -34,6 +35,11 @@ public final class RecruitmentDetailsFixture {
             LocalDateTime start, LocalDateTime result) {
         return new RecruitmentDetails(generation, part, null, title, "매주 금요일", "6개월", content,
                 start, END, DOCUMENT, INTERVIEW_START, INTERVIEW_END, result);
+    }
+
+    public static RecruitmentDetails of(RecruitmentType type) {
+        return new RecruitmentDetails(15, Part.BACKEND, type, "제목", "매주 금요일", "6개월", "본문",
+                START, END, DOCUMENT, INTERVIEW_START, INTERVIEW_END, FINAL);
     }
 
     public static RecruitmentDetails empty() {

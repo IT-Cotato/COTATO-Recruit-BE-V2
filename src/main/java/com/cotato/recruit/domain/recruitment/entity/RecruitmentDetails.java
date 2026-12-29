@@ -51,6 +51,11 @@ public record RecruitmentDetails(
 
     /** 필수값과 일정 순서를 확인한다. 처음으로 어긋난 항목 하나를 알려 준다. */
     public void requirePublishable(LocalDateTime now) {
+        requirePublishable(now, true);
+    }
+
+    /** 접수가 끝난 공고도 발표일은 고칠 수 있어야 하므로, 마감이 현재 이후인지는 필요할 때만 확인한다. */
+    void requirePublishable(LocalDateTime now, boolean checkDeadline) {
         require(generation, "기수를 입력해 주세요.");
         require(part, "지원 파트를 선택해 주세요.");
         require(title, "공고 제목을 입력해 주세요.");
@@ -66,7 +71,7 @@ public record RecruitmentDetails(
 
         requireOrder(applicationStartAt.isBefore(applicationEndAt),
                 "서류 접수 마감은 서류 접수 시작(%s) 이후로 설정해 주세요.".formatted(format(applicationStartAt)));
-        requireOrder(applicationEndAt.isAfter(now), "서류 접수 마감은 현재 시각 이후로 설정해 주세요.");
+        requireOrder(!checkDeadline || applicationEndAt.isAfter(now), "서류 접수 마감은 현재 시각 이후로 설정해 주세요.");
         requireOrder(applicationEndAt.isBefore(documentResultAt),
                 "서류 합격 발표는 서류 접수 마감(%s) 이후로 설정해 주세요.".formatted(format(applicationEndAt)));
         // 면접은 날짜만 받으므로 발표 일시는 한국 날짜로 바꿔 비교한다. 같은 날은 허용하지 않는다.
