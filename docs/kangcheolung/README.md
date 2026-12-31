@@ -61,9 +61,19 @@ Swagger: http://localhost:8080/swagger-ui/index.html
 
 어드민 API 를 호출하려면 Google 로 로그인한 계정이 `ADMIN` 이상이어야 한다. ([최초 마스터 지정](../auth/master-bootstrap.md))
 
+로컬에서 마스터를 지정할 때는 앱을 한 번 실행해 Google 로 로그인한 뒤, 저장소 최상위 폴더의 대화형 터미널에서 아래를 실행한다. 연결 문서의 `docker exec` 명령은 서버 컨테이너용이다. 입력할 값(회원 ID, Google sub)은 연결 문서의 절차를 따른다.
+
+```bash
+./gradlew bootJar
+```
+
+```bash
+java -Duser.timezone=UTC -jar build/libs/recruit-0.0.1-SNAPSHOT.jar bootstrap-master
+```
+
 ## 테스트
 
-Docker 가 켜져 있어야 한다(Testcontainers). 로컬 MySQL 과 `.env` 도 필요하다.
+Docker 만 켜져 있으면 된다. 테스트는 Testcontainers 의 MySQL 과 테스트 프로필 설정을 써서 로컬 MySQL 과 `.env` 가 필요 없다.
 
 ```bash
 ./gradlew build

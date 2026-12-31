@@ -7,7 +7,8 @@
 
 ```mermaid
 erDiagram
-    members ||--o{ member_role_histories : "대상·변경자"
+    members ||--o{ member_role_histories : "대상"
+    members |o--o{ member_role_histories : "변경자"
     members ||--o{ recruitments : "등록·수정"
     members ||--o{ application_forms : "저장"
     members ||--o{ stored_files : "업로드"
@@ -19,7 +20,7 @@ erDiagram
     applications ||--o{ screening_results : "합격 여부"
     recruitments ||--o{ screening_completions : "심사 완료"
     recruitments ||--o{ announcements : "발표 문구"
-    stored_files ||--o{ announcements : "상단 이미지"
+    stored_files |o--o{ announcements : "상단 이미지"
     stored_files ||--o{ banners : "이미지"
     faq_categories ||--o{ faqs : "구분"
     mail_templates |o--o{ mails : "템플릿"
@@ -125,4 +126,5 @@ erDiagram
 ## 마이그레이션 규칙
 
 적용된 파일은 고치지 않는다. 바꿀 일이 생기면 `V6__...sql`을 추가하고 엔터티를 함께 고친다.
-`develop`에 머지하면 자동 배포되면서 운영 DB에 적용되고, 앱을 되돌려도 스키마는 되돌아가지 않는다.
+`develop`에 머지하고 CI가 성공하면, 서버가 새 이미지를 띄우면서 운영 DB에 적용한다. 머지만으로 적용됐다고 보지 말고 배포 성공을 확인한다.
+배포가 실패해도 이미 적용된 마이그레이션은 남을 수 있고, 앱을 되돌려도 스키마는 되돌아가지 않는다.

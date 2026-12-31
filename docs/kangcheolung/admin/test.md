@@ -11,7 +11,7 @@
 ./gradlew build
 ```
 
-Docker(Testcontainers)와 로컬 MySQL, `.env`가 필요하다.
+Docker만 켜져 있으면 된다(Testcontainers). 로컬 MySQL과 `.env`는 필요 없다.
 마지막으로 적어 둔 결과는 `test` 343개와 시간대별 회원 시간 테스트 8개 통과, 0개 실패다 ([64](../backend/64-recruitment-manage.md#검증), 2026-12-29).
 
 ## 모집 공고 ✅
