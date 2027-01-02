@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum MailStatus {
+    QUEUED("즉시 발송 대기"),
     SCHEDULED("예약"),
     SENDING("발송 중"),
     SENT("발송 완료"),

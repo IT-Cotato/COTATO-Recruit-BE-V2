@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -44,4 +45,8 @@ public class MailTemplate extends BaseEntity {
     // 마지막으로 수정한 운영진의 회원 ID. 기본 템플릿은 비운다
     @Column(name = "updated_by")
     private Long updatedBy;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
 }
