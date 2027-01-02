@@ -109,7 +109,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/admin/mail-templates",
                                 "/api/admin/mail-templates/{templateId}").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/admin/mail-templates",
-                                "/api/admin/mail-templates/{templateId}/duplicate").authenticated()
+                                "/api/admin/mail-templates/{templateId}/duplicate",
+                                "/api/admin/mails/recipients/preview").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/admin/mail-templates/{templateId}").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/admin/mail-templates/{templateId}").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()

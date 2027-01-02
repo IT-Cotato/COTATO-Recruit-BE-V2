@@ -89,7 +89,8 @@ public class SwaggerConfig {
     @Bean
     public GroupedOpenApi adminMailApi(AuthOpenApi securityEndpoints) {
         return GroupedOpenApi.builder().group("admin-mails").displayName("관리자 · 메일")
-                .pathsToMatch("/api/admin/mail-templates", "/api/admin/mail-templates/**")
+                .pathsToMatch("/api/admin/mail-templates", "/api/admin/mail-templates/**",
+                        "/api/admin/mails/recipients/preview")
                 .addOpenApiCustomizer(securityEndpoints::customiseMember)
                 .build();
     }
