@@ -21,6 +21,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MailTemplate extends BaseEntity {
 
+    private static final String COPY_SUFFIX = " 사본";
+
     // 식별자 (자동 증가)
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -49,4 +51,27 @@ public class MailTemplate extends BaseEntity {
     @Version
     @Column(nullable = false)
     private Long version;
+
+    public static MailTemplate create(MailTemplateContent content, long actorId) {
+        var template = new MailTemplate();
+        template.update(content, actorId);
+        return template;
+    }
+
+    public void update(MailTemplateContent content, long actorId) {
+        name = content.name();
+        senderName = content.senderName();
+        subject = content.subject();
+        body = content.body();
+        updatedBy = actorId;
+    }
+
+    public MailTemplate duplicate(long actorId) {
+        int end = Math.min(name.length(), MailTemplateContent.NAME_LIMIT - COPY_SUFFIX.length());
+        if (end < name.length() && Character.isHighSurrogate(name.charAt(end - 1))) {
+            end--;
+        }
+        String prefix = name.substring(0, end);
+        return create(new MailTemplateContent(prefix.stripTrailing() + COPY_SUFFIX, senderName, subject, body), actorId);
+    }
 }

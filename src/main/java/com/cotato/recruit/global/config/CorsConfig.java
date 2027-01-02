@@ -52,6 +52,12 @@ public class CorsConfig {
                 List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, "X-CSRF-TOKEN"));
         routes.registerCorsConfiguration("/api/admin/recruitments/{recruitmentId}/close", bearerPost);
         routes.registerCorsConfiguration("/api/admin/recruitments/{recruitmentId}/reopen", bearerPost);
+        var adminHeaders = List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, "X-CSRF-TOKEN");
+        routes.registerCorsConfiguration("/api/admin/mail-templates",
+                policy(List.of(local), List.of("GET", "POST"), adminHeaders));
+        routes.registerCorsConfiguration("/api/admin/mail-templates/{templateId}",
+                policy(List.of(local), List.of("GET", "PUT", "DELETE"), adminHeaders));
+        routes.registerCorsConfiguration("/api/admin/mail-templates/{templateId}/duplicate", bearerPost);
         var csrfPost = policy(List.of(local), List.of("POST"), List.of(HttpHeaders.CONTENT_TYPE, "X-CSRF-TOKEN"));
         routes.registerCorsConfiguration("/api/auth/refresh", csrfPost);
         routes.registerCorsConfiguration("/api/auth/logout", csrfPost);
