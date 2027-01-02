@@ -42,6 +42,10 @@ public class AuthOpenApi implements OpenApiCustomizer {
     private static final String ADMIN_RECRUITMENT = ADMIN_RECRUITMENTS + "/{recruitmentId}";
     private static final String RECRUITMENT_CLOSE = ADMIN_RECRUITMENT + "/close";
     private static final String RECRUITMENT_REOPEN = ADMIN_RECRUITMENT + "/reopen";
+    private static final String MAIL_TEMPLATES = "/api/admin/mail-templates";
+    private static final String MAIL_TEMPLATE = MAIL_TEMPLATES + "/{templateId}";
+    private static final String MAIL_TEMPLATE_DUPLICATE = MAIL_TEMPLATE + "/duplicate";
+    private static final String MAIL_RECIPIENT_PREVIEW = "/api/admin/mails/recipients/preview";
     private final LoginRedirectPolicy redirectPolicy;
 
     @Override
@@ -61,7 +65,8 @@ public class AuthOpenApi implements OpenApiCustomizer {
     public void customiseMember(OpenAPI api) {
         if (!usesBearer(api)) return;
         for (String path : List.of(ME, ADMIN_MEMBERS, MEMBER_ROLE, ROLE_HISTORIES, ADMIN_RECRUITMENTS,
-                ADMIN_RECRUITMENT, RECRUITMENT_CLOSE, RECRUITMENT_REOPEN)) {
+                ADMIN_RECRUITMENT, RECRUITMENT_CLOSE, RECRUITMENT_REOPEN,
+                MAIL_TEMPLATES, MAIL_TEMPLATE, MAIL_TEMPLATE_DUPLICATE, MAIL_RECIPIENT_PREVIEW)) {
             if (!api.getPaths().containsKey(path)) continue;
             api.getPaths().get(path).readOperationsMap()
                     .forEach((method, operation) -> bearer(api, path, method.name(), operation));

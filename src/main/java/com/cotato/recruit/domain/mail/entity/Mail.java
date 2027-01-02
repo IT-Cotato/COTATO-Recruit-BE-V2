@@ -45,6 +45,9 @@ public class Mail extends BaseEntity {
     @Column(name = "sender_name", nullable = false, length = 50)
     private String senderName;
 
+    @Column(name = "from_address", length = 320)
+    private String fromAddress;
+
     // 메일 제목
     @Column(nullable = false, length = 80)
     private String subject;
@@ -53,7 +56,7 @@ public class Mail extends BaseEntity {
     @Column(nullable = false, columnDefinition = "mediumtext")
     private String body;
 
-    // 예약 / 발송 중 / 발송 / 예약 취소
+    // 즉시 발송 대기 / 예약 / 발송 중 / 발송 / 예약 취소
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
@@ -89,6 +92,12 @@ public class Mail extends BaseEntity {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "excluded_emails", columnDefinition = "json")
     private String excludedEmails;
+
+    @Column(name = "idempotency_key", length = 128)
+    private String idempotencyKey;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 
     // 예약 수정과 발송이 겹치는 것을 막는 값
     @Version
